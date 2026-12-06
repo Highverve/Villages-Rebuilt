@@ -46,6 +46,8 @@ public final class VillagesRebuilt {
                     e -> e.enqueueWork(io.github.highverve.villagesrebuilt.ui.Net::clientItems));
         }
         var bus = NeoForge.EVENT_BUS;
+        bus.addListener(EventPriority.HIGH, false, net.neoforged.neoforge.event.ServerChatEvent.class, ChatAnswers::onChat);
+        bus.addListener(net.neoforged.neoforge.event.RegisterCommandsEvent.class, ChatAnswers::onCommands);
         bus.addListener(EventPriority.HIGH, false, PlayerInteractEvent.RightClickBlock.class, Keys::onRightClickBell);
         bus.addListener(EventPriority.NORMAL, false, PlayerInteractEvent.RightClickBlock.class, Ledger::onRightClickBell);
         bus.addListener(EventPriority.NORMAL, false, LivingDropsEvent.class, Keys::onDrops);

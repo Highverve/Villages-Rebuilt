@@ -1,11 +1,15 @@
 modLoader="javafml"
 loaderVersion="[1,)"
 license="MIT"
+issueTrackerURL="https://github.com/Highverve/Villages-Rebuilt/issues"
 [[mods]]
 modId="villages_rebuilt"
 version="1.0.0"
+authors="Highverve"
+displayURL="https://github.com/Highverve/Villages-Rebuilt"
+logoFile="villages_rebuilt.png"
 displayName="Villages: Rebuilt"
-description='''Villagers with a will of their own: they like or dislike you, forgive accidental hits during fights, accept gifts, follow, stay, go home or guide you when asked, take up fallen guards' weapons, and have children now and then.'''
+description='''Villages that grow, build, hold votes, keep records and defend themselves. Right-click the village bell to manage residents and guards, hire allies, plan houses, paths and palisades, send out expeditions, set laws and rise to Elder.'''
 [[dependencies.villages_rebuilt]]
 modId="neoforge"
 type="required"

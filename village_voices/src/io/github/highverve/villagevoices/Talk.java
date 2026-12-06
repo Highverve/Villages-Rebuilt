@@ -250,7 +250,8 @@ final class Talk {
         if (Life.isGuard(target) && JAIL_ASK.matcher(said.toLowerCase(Locale.ROOT)).find() && askJail(target, p, said)) {
             return; // a guard asked to take them to jail, and did
         }
-        if (VillagesRebuiltApi.voteAsked(target.getUUID(), mc.player.getUUID())) {
+        if (mc.getSingleplayerServer() == null // on a server, only it knows who's asking: VoteSpeech sends it on
+                || VillagesRebuiltApi.voteAsked(target.getUUID(), mc.player.getUUID())) {
             VoteSpeech.answer(target.getUUID(), said); // they asked the Elder for a vote: this may be the answer
         }
         say(target, p, said, null);

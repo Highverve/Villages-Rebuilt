@@ -1,9 +1,13 @@
 modLoader="javafml"
 loaderVersion="[1,)"
 license="MIT"
+issueTrackerURL="https://github.com/Highverve/Villages-Rebuilt/issues"
 [[mods]]
 modId="action_text"
 version="1.0.0"
+authors="Highverve"
+displayURL="https://github.com/Highverve/Villages-Rebuilt"
+logoFile="action_text.png"
 displayName="Action Text"
 description='''Mobs react to what is happening around them with short lines that bounce in above their heads. Client-side.'''
 [[dependencies.action_text]]

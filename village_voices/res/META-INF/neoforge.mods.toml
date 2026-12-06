@@ -1,9 +1,13 @@
 modLoader="javafml"
 loaderVersion="[1,)"
 license="MIT"
+issueTrackerURL="https://github.com/Highverve/Villages-Rebuilt/issues"
 [[mods]]
 modId="village_voices"
 version="1.0.0"
+authors="Highverve"
+displayURL="https://github.com/Highverve/Villages-Rebuilt"
+logoFile="village_voices.png"
 displayName="Village Voices"
 description='''Talk to villagers and named mobs through chat ("@Name ..."), answered by a local AI model, with memory, game awareness and villager-to-villager chatter. Shows its lines with Action Text and acts through Villages: Rebuilt. Client-side, singleplayer.'''
 [[dependencies.village_voices]]

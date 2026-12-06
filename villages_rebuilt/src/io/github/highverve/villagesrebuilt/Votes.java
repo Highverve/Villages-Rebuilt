@@ -741,6 +741,17 @@ final class Votes {
         return player.equals(ASKING.get(mob));
     }
 
+    /** The villagers asking this player (the Elder) for tomorrow's vote. */
+    static List<UUID> askingOf(UUID player) {
+        List<UUID> out = new ArrayList<>();
+        ASKING.forEach((mob, pl) -> {
+            if (pl.equals(player)) {
+                out.add(mob);
+            }
+        });
+        return out;
+    }
+
     // ---------------------------------------------------------------- the vote itself
 
     private static void tell(ServerLevel level, BlockPos bell, String msg, ChatFormatting c) {

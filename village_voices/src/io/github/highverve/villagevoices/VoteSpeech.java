@@ -47,15 +47,17 @@ final class VoteSpeech {
         return y == n ? 0 : y ? 1 : -1;
     }
 
-    /** Reads a yes or a no, the model helping when it must; the answer comes on the game thread. */
+    /**
+     * Reads a yes or a no, the model helping when it must. The answer comes on the server thread in singleplayer, or
+     * on the client thread when playing on a server (where it's sent on with {@link #send}).
+     */
     static void read(String said, IntConsumer then) {
-        MinecraftServer srv = Minecraft.getInstance().getSingleplayerServer();
-        if (srv == null) {
-            return;
-        }
+        Minecraft mc = Minecraft.getInstance();
+        MinecraftServer srv = mc.getSingleplayerServer();
+        java.util.concurrent.Executor on = srv != null ? srv : mc;
         int quick = plain(said);
         if (quick != 0 || !Ai.enabled()) {
-            srv.execute(() -> then.accept(quick));
+            on.execute(() -> then.accept(quick));
             return;
         }
         CompletableFuture.supplyAsync(() -> {
@@ -68,7 +70,21 @@ final class VoteSpeech {
             } catch (Exception e) {
                 return 0;
             }
-        }, FAST).thenAccept(v -> srv.execute(() -> then.accept(v)));
+        }, FAST).thenAccept(v -> on.execute(() -> then.accept(v)));
+    }
+
+    /** Playing on a server (not this computer's own world)? Then answers go to it as a /villagesrebuilt command. */
+    private static boolean remote() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.getSingleplayerServer() == null && mc.getConnection() != null;
+    }
+
+    /** Sends an answer, already read, to the server (Villages: Rebuilt answers it in chat). Client thread. */
+    private static void send(String args) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.getConnection() != null) {
+            mc.getConnection().sendCommand("villagesrebuilt " + args);
+        }
     }
 
     private static void tell(String msg, ChatFormatting c) {
@@ -84,6 +100,13 @@ final class VoteSpeech {
     static void vote(String said) {
         Minecraft mc = Minecraft.getInstance();
         MinecraftServer srv = mc.getSingleplayerServer();
+        if (mc.player != null && remote()) {
+            if (plain(said) == 0 && Ai.enabled()) {
+                send("vote thinking");
+            }
+            read(said, v -> send("vote " + v));
+            return;
+        }
         if (mc.player == null || srv == null) {
             return;
         }
@@ -108,24 +131,26 @@ final class VoteSpeech {
     static void jail(String said) {
         Minecraft mc = Minecraft.getInstance();
         MinecraftServer srv = mc.getSingleplayerServer();
-        if (mc.player == null || srv == null) {
+        boolean remote = mc.player != null && remote();
+        if (mc.player == null || srv == null && !remote) {
             return;
         }
         UUID id = mc.player.getUUID();
         String s = said.toLowerCase(Locale.ROOT);
-        java.util.function.IntConsumer then = v -> {
+        java.util.function.IntConsumer then = remote ? v -> send("jail " + v) : v -> {
             ServerPlayer p = srv.getPlayerList().getPlayer(id);
             if (p != null) {
                 tell(VillagesRebuiltApi.jail(p, v), ChatFormatting.GRAY);
             }
         };
+        java.util.concurrent.Executor on = remote ? mc : srv;
         if (s.matches(".*\\b(wait|waiting|later|not yet|hold on|give me (a )?(minute|moment|time)|need time|let me think|think about it"
                 + "|serve|serving|jail|imprison|imprisoned|prison|lock me up|locked up|do (the|my) time|time served|sentence|stay here|i'?ll stay)\\b.*")) {
-            srv.execute(() -> then.accept(2));
+            on.execute(() -> then.accept(2));
         } else if (s.matches(".*\\b(can'?t|cannot|won'?t|will not|refuse|never|no way|not paying|don'?t have|haven'?t got)\\b.*")) {
-            srv.execute(() -> then.accept(-1));
+            on.execute(() -> then.accept(-1));
         } else if (s.matches(".*\\b(pay|paying|here|take it|fine|ok|okay|yes|sure|deal)\\b.*")) {
-            srv.execute(() -> then.accept(1));
+            on.execute(() -> then.accept(1));
         } else {
             read(said, then);
         }
@@ -135,6 +160,15 @@ final class VoteSpeech {
     static void answer(UUID mob, String said) {
         Minecraft mc = Minecraft.getInstance();
         MinecraftServer srv = mc.getSingleplayerServer();
+        if (mc.player != null && remote()) {
+            // Only the server knows who's asking, so every plain yes or no to a villager is sent on (it ignores the
+            // rest); plain words only, so talk on a server doesn't cost a second model request each time.
+            int v = plain(said);
+            if (v != 0) {
+                send("answer " + mob + " " + v);
+            }
+            return;
+        }
         if (mc.player == null || srv == null) {
             return;
         }
