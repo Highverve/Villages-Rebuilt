@@ -76,6 +76,11 @@ public final class LifeSettings {
     public boolean homes = true;
     /** At night guards may ask for help; killing at least nightWatchKills monsters near the village earns its thanks. */
     public boolean nightWatch = true;
+    /**
+     * Golems in a village with no patrol routes marked walk a loop of four points around the bell at night (picked
+     * anew each evening), instead of standing wherever they were. Marked routes always come first.
+     */
+    public boolean golemDefaultPatrol = true;
     /** Dropping items in a village in front of a guard (and leaving them): a warning, then 1-emerald fines. */
     public boolean littering = true;
     /** Villagers pick up what's left lying about the village and put it in the storehouse's Disposal chest. */

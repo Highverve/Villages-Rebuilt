@@ -1541,6 +1541,15 @@ final class Jails {
 
     /** A guard's blow that leaves a monster on a tenth of its health or less: now and then, into a cell with it. */
     static void onMobDamage(LivingDamageEvent.Pre e) {
+        if (e.getEntity() instanceof net.minecraft.world.entity.monster.ZombieVillager zvm && zvm.level() instanceof ServerLevel
+                && zvm.getHealth() - e.getNewDamage() <= 0) {
+            // a zombie villager's last blow: why it wasn't taken prisoner, if it isn't (for testing the catch)
+            var by = e.getSource().getEntity();
+            VillagesRebuilt.LOG.info("[villages_rebuilt] Zombie villager {} dealt a last blow by {} ({}; guard {}, capturable {}, chance {})",
+                    zvm.getName().getString(), by == null ? e.getSource().getMsgId() : by.getName().getString(),
+                    by == null ? "-" : BuiltInRegistries.ENTITY_TYPE.getKey(by.getType()), by != null && GuardCompat.isGuard(by),
+                    capturable(zvm), LifeSettings.get().zombieCaptureChance);
+        }
         if (!(e.getEntity() instanceof Mob m) || !(m.level() instanceof ServerLevel level) || !LifeSettings.get().jails
                 || !(e.getSource().getEntity() instanceof Mob by) || m.getHealth() - e.getNewDamage() > m.getMaxHealth() * 0.1f
                 || !capturable(m)) {
@@ -1561,6 +1570,9 @@ final class Jails {
         Book b = LifeState.data.jails.get(vk);
         Cell c = b == null ? null : freeCell(level, b, false);
         if (c == null) {
+            if (zv) {
+                VillagesRebuilt.LOG.info("[villages_rebuilt] No free cell for {}", m.getName().getString());
+            }
             return; // no room: they fight it out
         }
         e.setNewDamage(0);

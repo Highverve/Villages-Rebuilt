@@ -302,6 +302,7 @@ final class Watch {
 
     static void clear() {
         WALKS.clear();
+        EVENING.clear();
         SHOWING.clear();
     }
 
@@ -344,8 +345,14 @@ final class Watch {
                 continue;
             }
             Book b = LifeState.data.watch.get(vk);
-            if (b == null || b.routes.isEmpty() || !night(level)) {
+            if (!night(level)) {
                 continue;
+            }
+            if (b == null || b.routes.isEmpty()) {
+                b = LifeSettings.get().golemDefaultPatrol ? evening(level, vk, bell) : null;
+                if (b == null) {
+                    continue;
+                }
             }
             for (Mob g : golems(level, bell)) {
                 out.add(g.getUUID());
@@ -353,6 +360,49 @@ final class Watch {
             }
         }
         WALKS.keySet().retainAll(out); // by day (and out of the way), they roam
+    }
+
+    /** Tonight's loop round the bell for a village with no routes of its own: {vk|day → a book with just that route}. */
+    private static final Map<String, Book> EVENING = new HashMap<>();
+
+    /**
+     * A loop of four points around the bell, 16 to 32 blocks out, one each way, on dry ground within 10 blocks of the
+     * bell's height; picked once an evening. Null if no way has ground like that.
+     */
+    private static Book evening(ServerLevel level, String vk, BlockPos bell) {
+        String k = vk + "|" + level.getDayTime() / 24000L;
+        Book cached = EVENING.get(k);
+        if (cached != null) {
+            return cached.routes.isEmpty() ? null : cached;
+        }
+        EVENING.keySet().removeIf(x -> x.startsWith(vk + "|"));
+        Book b = new Book();
+        Route r = new Route();
+        r.id = -1;
+        r.name = "round the bell";
+        java.util.Random rng = new java.util.Random();
+        for (int q = 0; q < 4; q++) {
+            for (int tries = 0; tries < 8; tries++) {
+                double a = Math.PI / 2 * q + rng.nextDouble() * Math.PI / 2;
+                int dist = 16 + rng.nextInt(17);
+                int x = bell.getX() + (int) Math.round(Math.cos(a) * dist), z = bell.getZ() + (int) Math.round(Math.sin(a) * dist);
+                if (!level.hasChunkAt(new BlockPos(x, 0, z))) {
+                    continue;
+                }
+                BlockPos g = Builds.groundAtPublic(level, x, z);
+                if (Math.abs(g.getY() - bell.getY()) > 10 || !level.getFluidState(g).isEmpty()
+                        || !level.getFluidState(g.above()).isEmpty()) {
+                    continue;
+                }
+                r.points.add(new int[] {x, g.getY() + 1, z});
+                break;
+            }
+        }
+        if (r.points.size() >= 2) {
+            b.routes.add(r);
+        }
+        EVENING.put(k, b);
+        return b.routes.isEmpty() ? null : b;
     }
 
     private static void walk(ServerLevel level, String vk, Book b, Mob g) {
@@ -656,8 +706,9 @@ final class Watch {
                     marshal ? "Remove" : "", "watch:rdel:" + r.id).withView(view(r.points)));
         }
         if (b.routes.isEmpty()) {
-            out.add(new Net.Row("No patrol routes", "Big golems roam at night too. Draw a route with the Rallying Flag "
-                    + "(Golem Patrol): click blocks in order, then right-click the air."));
+            out.add(new Net.Row("No patrol routes", (LifeSettings.get().golemDefaultPatrol
+                    ? "Big golems walk a loop round the bell at night. " : "Big golems roam at night too. ")
+                    + "Draw a route with the Rallying Flag (Golem Patrol): click blocks in order, then right-click the air."));
         }
         List<Mob> golems = golems(level, main);
         if (!golems.isEmpty() && !b.routes.isEmpty()) {

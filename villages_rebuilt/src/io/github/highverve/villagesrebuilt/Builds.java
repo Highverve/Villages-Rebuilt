@@ -127,6 +127,11 @@ final class Builds {
 
     private static final Map<UUID, Hold> HOLD = new HashMap<>();
 
+    /** Kept somewhere for now (called to the bell, building, posing...). */
+    static boolean held(UUID id) {
+        return HOLD.containsKey(id);
+    }
+
     /**
      * Keeps a worker (building or repairing) at the job for the next few seconds. Their own schedule keeps sending
      * them off to their workstation or to wander between blocks; those walks are turned back to the job.
@@ -1390,8 +1395,8 @@ final class Builds {
     }
 
     /**
-     * Can this footprint (origin x/z, rotation) take the house? Growth wants flat open ground (2 blocks of slope);
-     * commissions may clear trees and dig into slopes (3 blocks), but never through anything built.
+     * Can this footprint (origin x/z, rotation) take the house? Growth wants gentle ground (3 blocks of slope);
+     * commissions may dig into slopes (4 blocks). Both clear trees, but never build through anything built.
      */
     private static Site site(ServerLevel level, Tpl t, int r, int ox, int oz, boolean growth) {
         return site(level, t, r, ox, oz, growth, false);
@@ -1407,7 +1412,8 @@ final class Builds {
         int min = Integer.MAX_VALUE, max = Integer.MIN_VALUE;
         for (int x = 0; x < w; x++) {
             for (int z = 0; z < d; z++) {
-                BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(ox + x, 0, oz + z)).below();
+                // the ground under any tree: a village clears trees for a new house, as it does for a palisade
+                BlockPos top = groundAt(level, ox + x, oz + z, false);
                 BlockState s = level.getBlockState(top);
                 if (!s.getFluidState().isEmpty()) {
                     // commissions build over the shallow edge of a pond (the foundation fills it in)
@@ -1415,15 +1421,12 @@ final class Builds {
                         return new Site(0, "there's water in the way");
                     }
                 }
-                if (growth && s.is(BlockTags.LOGS)) {
-                    return new Site(0, "there's a tree in the way");
-                }
                 min = Math.min(min, top.getY());
                 max = Math.max(max, top.getY());
                 count.merge(top.getY(), 1, Integer::sum);
             }
         }
-        if (max - min > (growth ? 2 : 4)) {
+        if (max - min > (growth ? 3 : 4)) {
             return new Site(0, "the ground is too steep there");
         }
         int oy = count.entrySet().stream().max(Map.Entry.comparingByValue()).get().getKey();
@@ -1462,7 +1465,9 @@ final class Builds {
                             && !s.is(Blocks.FARMLAND) && !s.is(Blocks.MUD) && !wild(level, p, s));
                     if (level.getBlockEntity(p) != null || floorBuilt || y > 0 && !natural(s) && !wild(level, p, s)
                             || growth && y > 0 && !(s.isAir() || s.is(BlockTags.REPLACEABLE) || s.is(BlockTags.LEAVES)
-                            || s.is(Blocks.SNOW))) {
+                            || s.is(BlockTags.LOGS) || s.is(Blocks.SNOW) // trees are felled for the house
+                            || y <= 3 && natural(s) // dug into the hillside, as commissions are
+                            || s.getCollisionShape(level, p).isEmpty() && s.getFluidState().isEmpty())) { // plants
                         return new Site(0, "the " + s.getBlock().getName().getString() + " at " + p.toShortString()
                                 + " is in the way");
                     }
@@ -1677,6 +1682,12 @@ final class Builds {
             }
         }
         Paths.giveWay(level, ox, oz, ox + gw - 1, oz + gd - 1);
+        // trees standing on the plot are felled (their leaves outside it fall away on their own)
+        for (int x = ox; x < ox + gw; x++) {
+            for (int z = oz; z < oz + gd; z++) {
+                groundAt(level, x, z, true);
+            }
+        }
         Build b = new Build();
         b.id = UUID.randomUUID().toString();
         b.dim = level.dimension().location().toString();
@@ -4490,20 +4501,37 @@ final class Builds {
                 continue;
             }
             String style = wish != null ? styleOf(level, bell) : style(level, bell);
-            String id = wish != null ? wish.id
+            String first = wish != null ? wish.id
                     : pick(level, folder(level, bell), style, RNG.nextInt(3) == 0 ? "medium" : "small", true);
-            Tpl t = id == null ? null : tpl(level, id);
-            if (t == null) {
+            if (first == null) {
                 continue;
             }
+            // a medium house that fits nowhere: a small one is tried too (a smaller plot crosses less slope)
+            List<String> designs = new ArrayList<>(List.of(first));
+            if (wish == null && !founded && first.contains("medium")) {
+                String small = pick(level, folder(level, bell), style, "small", true);
+                if (small != null && !small.equals(first)) {
+                    designs.add(small);
+                }
+            }
+            // twice as many villagers as beds: the village builds as a commission would (steeper ground, pond edges)
+            boolean crowded = !founded && folk >= 2 * Math.max(1, beds);
             boolean placed = false;
+            Map<String, Integer> whyNot = new java.util.TreeMap<>();
+            for (String id : designs) {
+            Tpl t = tpl(level, id);
+            if (t == null || placed) {
+                continue;
+            }
             for (int tries = 0; tries < (founded ? 150 : 40); tries++) {
                 double a = RNG.nextDouble() * Math.PI * 2, dist = founded ? 10 + RNG.nextInt(30) : 18 + RNG.nextInt(40);
                 int cx = bell.getX() + (int) (Math.cos(a) * dist), cz = bell.getZ() + (int) (Math.sin(a) * dist);
                 int r = pickRot(t, bell.getX() - cx, bell.getZ() - cz);
                 int ox = cx - w(t, r) / 2, oz = cz - d(t, r) / 2;
-                Site s = site(level, t, r, ox, oz, !founded);
-                if (s.why() != null || !founded && !nearVillage(level, t, r, ox, s.oy(), oz)) {
+                Site s = site(level, t, r, ox, oz, !founded && !crowded);
+                String no = s.why() != null ? s.why() : !founded && !nearVillage(level, t, r, ox, s.oy(), oz) ? "away from the village" : null;
+                if (no != null) {
+                    whyNot.merge(no.replaceAll(" at -?\\d+, .*", ""), 1, Integer::sum); // by kind, not by block
                     continue;
                 }
                 placed = true;
@@ -4524,9 +4552,10 @@ final class Builds {
                 }
                 break;
             }
+            }
             if (!placed) {
-                VillagesRebuilt.LOG.info("[villages_rebuilt] {} ({} villagers, {} beds) found no spot for a new house ({})",
-                        Standing.placeName(level, bell), folk, beds, id);
+                VillagesRebuilt.LOG.info("[villages_rebuilt] {} ({} villagers, {} beds{}) found no spot for a new house ({}); tried: {}",
+                        Standing.placeName(level, bell), folk, beds, crowded ? ", crowded" : "", String.join(" or ", designs), whyNot);
             }
         }
     }

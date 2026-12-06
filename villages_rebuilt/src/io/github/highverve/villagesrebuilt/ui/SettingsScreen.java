@@ -279,6 +279,7 @@ public final class SettingsScreen extends Screen {
 
         t.section("Nights");
         t.flag("nightWatch", "Night Watch", "At night guards may ask for help; killing enough monsters near the village earns its thanks.");
+        t.flag("golemDefaultPatrol", "Golem Patrol", "With no patrol routes marked, golems walk a loop around the bell at night instead of standing still.");
         t.flag("nightLevy", "Night Levy", "On nights with monsters in a village, villagers take up swords beside the guards, back to normal at dawn.");
         t.num("levyMaxShare", "Levy Up To", 0, 100, 5, intPercent, "The most of a village (villagers and guards together) under arms on such a night.");
         t.adv();

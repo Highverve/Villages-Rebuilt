@@ -118,6 +118,8 @@ final class LifeState {
         java.util.Map<String, Jails.Book> jails = new java.util.HashMap<>();
         /** Villagers who were zombies and were cured (by UUID): what they went through, for the AI. */
         java.util.Map<String, Zombies.Cure> cures = new java.util.HashMap<>();
+        /** Perches that keep catching villagers (a stair "chair" under a plank "table", say): "dim|packed pos". */
+        java.util.List<String> traps = new java.util.ArrayList<>();
         /** Each village's targets (killed on sight) and the mobs it's seen. */
         java.util.Map<String, Targets.Book> targets = new java.util.HashMap<>();
     }
@@ -229,6 +231,9 @@ final class LifeState {
                     }
                     if (data.cures == null) {
                         data.cures = new java.util.HashMap<>();
+                    }
+                    if (data.traps == null) {
+                        data.traps = new java.util.ArrayList<>();
                     }
                     for (Builds.Build b : data.auxBuilds) {
                         if (b.fill == null) {

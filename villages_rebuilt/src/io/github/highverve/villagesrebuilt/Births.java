@@ -50,7 +50,7 @@ final class Births {
                 continue;
             }
             Villager a = adults.get(level.getRandom().nextInt(adults.size()));
-            Villager b = adults.stream().filter(v -> v != a && v.distanceTo(a) < 24)
+            Villager b = adults.stream().filter(v -> v != a && v.distanceTo(a) < 24 && Gender.couple(a, v))
                     .min(Comparator.comparingDouble(v -> v.distanceToSqr(a))).orElse(null);
             if (b == null) {
                 continue;

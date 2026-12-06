@@ -45,11 +45,23 @@ final class Stuck {
     private static final Map<UUID, long[]> PERCHED = new HashMap<>();
     /** How long a villager who wants to be somewhere stands still on a perch before being helped down (ticks). */
     private static final int PERCH_AFTER = 200;
+    /** Villagers helped off a perch: the spot, how often in a row, and when last (to catch one who keeps climbing back). */
+    private static final Map<UUID, long[]> HELPED = new HashMap<>();
+    /** Perches someone was helped off lately, and when: a spot villagers keep climbing onto. */
+    private static final Map<Long, Long> SPOTS = new HashMap<>();
+
+    /** Was this villager helped down from a perch in the last five minutes (so shouldn't be sent the same way again)? */
+    static boolean helpedLately(ServerLevel level, UUID id) {
+        long[] h = HELPED.get(id);
+        return h != null && level.getGameTime() - h[2] < 6000;
+    }
     /**
      * Villagers and guards caught in a current: {in the water since, bell (packed), where they went in (packed),
      * out of the water since (0 while in it), the bank they're making for (packed, 0 for none yet)}.
      */
     private static final Map<UUID, long[]> SWEPT = new HashMap<>();
+    /** Standing in the shallows without getting anywhere: {since (game time), where (packed)}. */
+    private static final Map<UUID, long[]> WADING = new HashMap<>();
     /** In the water this long, they make for the bank; this long, they're found back at the bell (ticks). */
     private static final int SWIM_AFTER = 200, RESCUE_AFTER = 600;
     /** Out of the water this far from where they went in, they were carried off: this long to walk back (ticks). */
@@ -68,7 +80,8 @@ final class Stuck {
         for (ServerPlayer p : srv.getPlayerList().getPlayers()) {
             ServerLevel level = p.serverLevel();
             for (Mob m : level.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(64, 32, 64),
-                    m -> m.isAlive() && (m instanceof AbstractVillager || GuardCompat.isGuard(m)))) {
+                    m -> m.isAlive() && (m instanceof AbstractVillager || GuardCompat.isGuard(m)
+                            || m instanceof net.minecraft.world.entity.animal.IronGolem || Recruits.guardian(m)))) {
                 if (seen.add(m)) {
                     look(level, m);
                 }
@@ -76,13 +89,21 @@ final class Stuck {
         }
         SINCE.keySet().removeIf(id -> seen.stream().noneMatch(m -> m.getUUID().equals(id)));
         PERCHED.keySet().removeIf(id -> seen.stream().noneMatch(m -> m.getUUID().equals(id)));
+        HELPED.keySet().removeIf(id -> seen.stream().noneMatch(m -> m.getUUID().equals(id)));
         SWEPT.keySet().removeIf(id -> seen.stream().noneMatch(m -> m.getUUID().equals(id)));
+        WADING.keySet().removeIf(id -> seen.stream().noneMatch(m -> m.getUUID().equals(id)));
+        STILL.keySet().removeIf(id -> seen.stream().noneMatch(m -> m.getUUID().equals(id)));
         fillHoles(srv);
     }
 
     private static void look(ServerLevel level, Mob m) {
         if (m instanceof Villager v) {
             perch(level, v);
+        } else {
+            pinned(level, m);
+        }
+        if (!(m instanceof AbstractVillager) && !GuardCompat.isGuard(m)) {
+            return; // golems: only the boxed-in help (they wade rivers and stand where they like)
         }
         if (m instanceof Villager || !(m instanceof AbstractVillager)) {
             swept(level, m); // not wandering traders: they roam far on purpose
@@ -101,6 +122,143 @@ final class Stuck {
             SINCE.remove(m.getUUID());
             home(level, m);
         }
+    }
+
+    /** A guard or golem standing still: {since (game time), where (packed)}. */
+    private static final Map<UUID, long[]> STILL = new HashMap<>();
+    /** Still this long, a guard or golem is checked for being boxed in (ticks); this much room to move and it isn't. */
+    private static final int PINNED_AFTER = 600, ROOM = 20;
+
+    /**
+     * A guard or golem boxed in (a guard in the leaves of a tree, a golem wedged between a palisade and a wall): thirty
+     * seconds without getting two blocks anywhere, with almost nowhere it could walk, it's lifted to open ground close
+     * by, or with none found back at the bell. Guards following a player, standing where one put them or keeping a
+     * watch post are left be.
+     */
+    private static void pinned(ServerLevel level, Mob m) {
+        UUID id = m.getUUID();
+        boolean guard = GuardCompat.isGuard(m);
+        if (!m.onGround() || m.isPassenger() || m.isLeashed() || Orders.has(id) || Escort.active(id) || Jails.prisoner(m)
+                || guard && (GuardCompat.following(m) || m.getPersistentData().contains(Watch.POSTED))) {
+            STILL.remove(id);
+            return;
+        }
+        long now = level.getGameTime();
+        BlockPos f = m.blockPosition();
+        long[] s = STILL.get(id);
+        if (s == null || BlockPos.of(s[1]).distSqr(f) > 4) {
+            STILL.put(id, new long[] {now, f.asLong()});
+            return;
+        }
+        if (now - s[0] < PINNED_AFTER) {
+            return;
+        }
+        s[0] = now; // looked at: again in another thirty seconds if still here
+        BlockPos bell = Crimes.bell(level, f, 96);
+        if (bell == null) {
+            return;
+        }
+        if (guard && GuardCompat.patrolling(m)) {
+            BlockPos at = GuardCompat.patrolPos(m);
+            if (at != null && Math.abs(at.getX() - bell.getX()) + Math.abs(at.getZ() - bell.getZ()) > 4) {
+                return; // told to stand there by a player
+            }
+        }
+        boolean big = m.getBbWidth() > 1.0f;
+        int h = Math.max(2, (int) Math.ceil(m.getBbHeight()));
+        if (room(level, f, big, h) >= ROOM) {
+            return;
+        }
+        List<BlockPos> spots = new ArrayList<>();
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -5; z <= 5; z++) {
+                for (int y = -3; y <= 3; y++) {
+                    BlockPos q = f.offset(x, y, z);
+                    if (q.distSqr(f) > 2 && fits(level, q, big, h)) {
+                        spots.add(q);
+                    }
+                }
+            }
+        }
+        spots.sort(java.util.Comparator.comparingDouble(q -> q.distSqr(f)));
+        BlockPos out = null;
+        for (int i = 0; i < Math.min(6, spots.size()) && out == null; i++) {
+            if (room(level, spots.get(i), big, h) >= ROOM) {
+                out = spots.get(i);
+            }
+        }
+        STILL.remove(id);
+        if (out != null) {
+            m.getNavigation().stop();
+            m.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+            m.teleportTo(out.getX() + 0.5, out.getY(), out.getZ() + 0.5);
+            VillagesRebuilt.LOG.info("[villages_rebuilt] {} was boxed in at {}; helped out", m.getName().getString(), f.toShortString());
+        } else if (bringHome(level, m, bell)) {
+            VillagesRebuilt.LOG.info("[villages_rebuilt] {} was boxed in at {}; found back at the bell", m.getName().getString(),
+                    f.toShortString());
+        }
+    }
+
+    /**
+     * Could a mob of this size stand here: firm ground below, clear and dry for its height (a big one, a golem, needs a
+     * two-by-two space).
+     */
+    private static boolean fits(ServerLevel level, BlockPos q, boolean big, int h) {
+        BlockPos under = q.below();
+        if (!level.getBlockState(under).isFaceSturdy(level, under, Direction.UP)) {
+            return false;
+        }
+        if (!big) {
+            return clear(level, q, h);
+        }
+        for (int ox = -1; ox <= 0; ox++) {
+            for (int oz = -1; oz <= 0; oz++) {
+                if (clear(level, q.offset(ox, 0, oz), h) && clear(level, q.offset(ox + 1, 0, oz), h)
+                        && clear(level, q.offset(ox, 0, oz + 1), h) && clear(level, q.offset(ox + 1, 0, oz + 1), h)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean clear(ServerLevel level, BlockPos q, int h) {
+        for (int y = 0; y < h; y++) {
+            BlockPos p = q.above(y);
+            if (solid(level, p) || !level.getFluidState(p).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** How many places a mob could walk to from here (up a block, or down two), counted up to ROOM, within 8 blocks. */
+    private static int room(ServerLevel level, BlockPos start, boolean big, int h) {
+        java.util.ArrayDeque<BlockPos> todo = new java.util.ArrayDeque<>();
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        todo.add(start);
+        seen.add(start.asLong());
+        int n = 0;
+        while (!todo.isEmpty() && n < ROOM) {
+            BlockPos c = todo.poll();
+            n++;
+            for (Direction d : SIDES) {
+                for (int dy : new int[] {0, 1, -1, -2}) {
+                    BlockPos nb = c.relative(d).above(dy);
+                    if (Math.abs(nb.getX() - start.getX()) > 8 || Math.abs(nb.getZ() - start.getZ()) > 8
+                            || dy == 1 && solid(level, c.above(h))) {
+                        continue;
+                    }
+                    if (fits(level, nb, big, h)) {
+                        if (seen.add(nb.asLong())) {
+                            todo.add(nb);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        return n;
     }
 
     /** Standing in a pit of plain ground, open above, with no side they can walk or jump out of. */
@@ -131,6 +289,22 @@ final class Stuck {
         var brain = v.getBrain();
         var walk = brain.getMemory(MemoryModuleType.WALK_TARGET);
         BlockPos to = walk.isPresent() ? walk.get().getTarget().currentBlockPosition() : null;
+        String dim = level.dimension().location().toString();
+        if (v.onGround() && !v.isSleeping() && !v.isPassenger() && !v.isLeashed() && LifeState.data.traps.contains(dim + "|" + f.asLong())) {
+            BlockPos off = stepDown(level, f, to);
+            if (off != null) {
+                // a known trap: off it at once, and wherever they were headed is somewhere else now
+                v.getNavigation().stop();
+                v.teleportTo(off.getX() + 0.5, off.getY(), off.getZ() + 0.5);
+                brain.eraseMemory(MemoryModuleType.WALK_TARGET);
+                brain.eraseMemory(MemoryModuleType.PATH);
+                PERCHED.remove(v.getUUID());
+                return;
+            }
+            LifeState.data.traps.remove(dim + "|" + f.asLong()); // not a perch any more (rebuilt): forgotten
+            LifeState.save();
+        }
+        avoidTraps(level, v, dim);
         boolean wants = to != null && to.distSqr(f) > 3 * 3 || brain.hasMemoryValue(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
         BlockPos down = wants && v.onGround() && !v.isSleeping() && !v.isPassenger() && !v.isLeashed() && !v.isTrading()
                 ? stepDown(level, f, to) : null;
@@ -148,11 +322,58 @@ final class Stuck {
             return;
         }
         PERCHED.remove(v.getUUID());
+        long[] h = HELPED.get(v.getUUID());
+        Long last = SPOTS.put(f.asLong(), now);
+        SPOTS.values().removeIf(t -> now - t > 6000);
+        boolean again = h != null && h[0] == f.asLong() && now - h[2] < 6000 || last != null && now - last < 6000;
+        h = new long[] {f.asLong(), again && h != null && h[0] == f.asLong() ? h[1] + 1 : 1, now};
+        HELPED.put(v.getUUID(), h);
         v.getNavigation().stop();
         v.teleportTo(down.getX() + 0.5, down.getY(), down.getZ() + 0.5);
-        brain.eraseMemory(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
-        VillagesRebuilt.LOG.info("[villages_rebuilt] {} was stuck up on a block at {}; helped down", v.getName().getString(),
-                f.toShortString());
+        if (again && !LifeState.data.traps.contains(level.dimension().location() + "|" + f.asLong())) {
+            // caught someone twice in five minutes: remembered as a trap, steered round from now on
+            LifeState.data.traps.add(level.dimension().location() + "|" + f.asLong());
+            while (LifeState.data.traps.size() > 200) {
+                LifeState.data.traps.remove(0);
+            }
+            LifeState.save();
+            VillagesRebuilt.LOG.info("[villages_rebuilt] The perch at {} keeps catching villagers: remembered as a trap", f.toShortString());
+        }
+        if (again) {
+            // back up the same block within five minutes: wherever they were headed (a bed or workstation up a stair that
+            // goes nowhere, say) can't really be reached from here. Mark it so, long enough ago that the villager's own
+            // brain gives that place up now and looks for another, instead of climbing straight back.
+            brain.setMemory(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE, now - 2400);
+            brain.eraseMemory(MemoryModuleType.WALK_TARGET);
+            brain.eraseMemory(MemoryModuleType.PATH);
+            brain.eraseMemory(MemoryModuleType.LOOK_TARGET);
+        } else {
+            brain.eraseMemory(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
+        }
+        if (h[1] <= 2) {
+            VillagesRebuilt.LOG.info("[villages_rebuilt] {} was stuck up on a block at {}; helped down{}", v.getName().getString(),
+                    f.toShortString(), again ? " again (sent somewhere else)" : "");
+        }
+    }
+
+    /** A villager whose path runs over a known trap stops and picks somewhere else to go (vanilla wanders on). */
+    private static void avoidTraps(ServerLevel level, Villager v, String dim) {
+        if (LifeState.data.traps.isEmpty()) {
+            return;
+        }
+        var path = v.getNavigation().getPath();
+        if (path == null || path.isDone()) {
+            return;
+        }
+        for (int i = path.getNextNodeIndex(); i < path.getNodeCount(); i++) {
+            BlockPos n = path.getNodePos(i);
+            if (LifeState.data.traps.contains(dim + "|" + n.asLong()) && stepDown(level, n, null) != null) {
+                v.getNavigation().stop();
+                v.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+                v.getBrain().eraseMemory(MemoryModuleType.PATH);
+                return;
+            }
+        }
     }
 
     /**
@@ -240,7 +461,10 @@ final class Stuck {
         }
         long now = level.getGameTime();
         BlockPos f = m.blockPosition();
-        boolean afloat = m.isInFluidType() && !m.onGround() && !m.isInLava();
+        // afloat, or bobbing in water too deep to wade (touching the bottom now and then still counts); the shallows don't
+        boolean afloat = m.isInFluidType() && !m.isInLava()
+                && (!m.onGround() || !level.getFluidState(f.above()).isEmpty());
+        wading(level, m, f, now, m.isInFluidType() && !m.isInLava() && !afloat);
         long[] s = SWEPT.get(id);
         if (afloat) {
             if (s == null) {
@@ -290,6 +514,36 @@ final class Stuck {
         } else if (m.onGround()) {
             walk(m, in, 0.6f); // back upstream to where they went in
         }
+    }
+
+    /**
+     * Stuck in the shallows: bobbing at the foot of a bank a block too high to climb out of the water. Ten seconds in
+     * the water without getting two blocks anywhere, they're helped up onto the nearest dry bank close by.
+     */
+    private static void wading(ServerLevel level, Mob m, BlockPos f, long now, boolean wet) {
+        UUID id = m.getUUID();
+        if (!wet) {
+            WADING.remove(id);
+            return;
+        }
+        long[] w = WADING.get(id);
+        if (w == null || BlockPos.of(w[1]).distSqr(f) > 4) {
+            WADING.put(id, new long[] {now, f.asLong()});
+            return;
+        }
+        if (now - w[0] < 200) {
+            return;
+        }
+        WADING.remove(id);
+        BlockPos bell = Crimes.bell(level, f, 128);
+        BlockPos bank = bank(level, f, bell == null ? f : bell);
+        if (bank == null || bank.distSqr(f) > 4 * 4) {
+            return;
+        }
+        m.getNavigation().stop();
+        m.teleportTo(bank.getX() + 0.5, bank.getY(), bank.getZ() + 0.5);
+        VillagesRebuilt.LOG.info("[villages_rebuilt] {} was stuck in the shallows at {}; helped out", m.getName().getString(),
+                f.toShortString());
     }
 
     /** Walks a villager (by their brain) or a guard (by their navigation) somewhere. */

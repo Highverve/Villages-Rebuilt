@@ -131,9 +131,9 @@ final class Gender {
         }
     }
 
-    /** Could these two be a couple (a man and a woman, when it's known)? */
+    /** Could these two be a couple (partners, parents)? Only a woman and a man, so both names must say which. */
     static boolean couple(Mob a, Mob b) {
         String ga = of(a), gb = of(b);
-        return ga == null || gb == null || !ga.equals(gb);
+        return ga != null && gb != null && !ga.equals(gb);
     }
 }

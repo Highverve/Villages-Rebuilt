@@ -210,8 +210,9 @@ final class Events {
             // at a funeral or a wedding the guests stand still, facing the bell, instead of milling about
             boolean still = g.kind().equals("funeral") || g.kind().equals("wedding");
             for (java.util.UUID id : g.folk()) {
-                if (!(g.level().getEntity(id) instanceof Villager v) || !v.isAlive() || v.isSleeping() || v.isBaby()) {
-                    continue;
+                if (!(g.level().getEntity(id) instanceof Villager v) || !v.isAlive() || v.isSleeping() || v.isBaby()
+                        || Stuck.helpedLately(g.level(), id)) {
+                    continue; // (the way to the bell just led one onto a perch: they're excused for a while)
                 }
                 if (still && v.blockPosition().distSqr(g.bell()) <= 36 && !Social.busy(v)) {
                     v.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
@@ -287,7 +288,7 @@ final class Events {
                     }
                     continue;
                 }
-                if (v.blockPosition().distSqr(bell) > 36) {
+                if (v.blockPosition().distSqr(bell) > 36 && !Stuck.helpedLately(level, v.getUUID())) {
                     v.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(bell, 0.5f, 4));
                 }
             }

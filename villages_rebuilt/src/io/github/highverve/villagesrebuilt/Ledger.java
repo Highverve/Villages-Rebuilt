@@ -294,10 +294,9 @@ final class Ledger {
                     : Builds.lobes(st2).size() > st2.lobesReady ? "Walling in more land" : "Raising a palisade",
                     Builds.wallPercent(level, bell, st2) + "% done"));
         }
-        List<Net.Row> buildButtons = Roles.can(level, bell, p, Roles.PLANNER)
-                ? List.of(new Net.Row("Get Village Hammer", "", List.of(), "", "hammer"),
-                        new Net.Row("Request a Building", "", List.of(), "", "request"))
-                : List.of(new Net.Row("Get Village Hammer", "", List.of(), "", "hammer"));
+        List<Net.Row> buildButtons = List.of(new Net.Row("Get Village Hammer", "", List.of(), "", "hammer"),
+                new Net.Row("Request a Building", "", List.of(), "",
+                        Roles.can(level, bell, p, Roles.PLANNER) ? "request" : Roles.needRole(Roles.PLANNER)));
 
         OPEN.put(p.getUUID(), new Open(level.dimension().location().toString(), bell));
         // ---- planning: what's going up, and the ways in

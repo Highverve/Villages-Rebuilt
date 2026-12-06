@@ -138,6 +138,9 @@ final class Social {
         for (ServerPlayer p : srv.getPlayerList().getPlayers()) {
             ServerLevel level = p.serverLevel();
             long day = level.getDayTime() / 24000L, tod = level.getDayTime() % 24000L;
+            if (t % 100 == 40 && tod >= 12500 && tod < 23000) {
+                night(level, p, sheltered);
+            }
             if (t % 40 == 0 && level.isRaining()) {
                 weather(level, p, sheltered, day);
             } else if (!level.isRaining()) {
@@ -214,6 +217,31 @@ final class Social {
         }
     }
 
+    /**
+     * Night, for villagers with no bed of their own. Vanilla has them look for a roof only right beside them, so one
+     * caught out in the square at nightfall stands there till morning, among the monsters. Instead they head in to
+     * the nearest house (by its nearest bed, theirs or not) and spend the night indoors, as vanilla then has them.
+     */
+    private static void night(ServerLevel level, ServerPlayer p, Set<UUID> sheltered) {
+        var poi = level.getPoiManager();
+        for (Villager v : level.getEntitiesOfClass(Villager.class, p.getBoundingBox().inflate(96, 32, 96),
+                v -> v.isAlive() && !busy(v) && !Builds.held(v.getUUID()) && !walking(v.getUUID()))) {
+            if (sheltered.contains(v.getUUID()) || bed(v, level) != null || Stuck.helpedLately(level, v.getUUID())
+                    || !level.canSeeSky(v.blockPosition().above()) || v.getBrain().hasMemoryValue(MemoryModuleType.WALK_TARGET)
+                    && v.getBrain().getMemory(MemoryModuleType.WALK_TARGET).get().getTarget().currentBlockPosition()
+                            .distSqr(v.blockPosition()) > 16) {
+                continue; // has a bed, already under a roof, already on the way somewhere, or the way just led onto a perch
+            }
+            var a = v.getBrain().getActiveNonCoreActivity().orElse(null);
+            if (a != net.minecraft.world.entity.schedule.Activity.REST) {
+                continue;
+            }
+            poi.findClosest(h -> h.is(net.minecraft.world.entity.ai.village.poi.PoiTypes.HOME), v.blockPosition(), 48,
+                    net.minecraft.world.entity.ai.village.poi.PoiManager.Occupancy.ANY)
+                    .ifPresent(bedPos -> walkTo(v, bedPos, 0.5f, 2));
+        }
+    }
+
     private static void welcomeBack(ServerLevel level, ServerPlayer p, BlockPos bell, String vk, long day) {
         Homes.Home h = Homes.of(p);
         if (h != null && h.dim.equals(level.dimension().location().toString())
@@ -246,7 +274,7 @@ final class Social {
     /** Midday: villagers gather at the bell to eat together, and swap opinions while they're at it. */
     private static void meal(ServerLevel level, BlockPos bell, String vk, long day, long tod) {
         List<Villager> folk = level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(40, 12, 40),
-                v -> v.isAlive() && !v.isBaby() && !busy(v) && !walking(v.getUUID()));
+                v -> v.isAlive() && !v.isBaby() && !busy(v) && !walking(v.getUUID()) && !Stuck.helpedLately(level, v.getUUID()));
         List<Villager> at = new ArrayList<>();
         for (Villager v : folk) {
             if (v.blockPosition().distSqr(bell) > 36) {

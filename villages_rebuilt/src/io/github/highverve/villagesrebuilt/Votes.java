@@ -559,6 +559,29 @@ final class Votes {
         return who + " won't put that to a vote" + (need <= 0 ? ": the village has no need of it." : ", not today.");
     }
 
+    /** A player Elder refuses another player's proposal before the vote: it's dropped, and they're told. */
+    private static void deny(ServerLevel level, BlockPos bell, ServerPlayer p, String kind) {
+        if (!p.getUUID().toString().equals(Rank.elderPlayer(level, bell))
+                || LIVE.containsKey(Builds.vkey(level, Crimes.main(level, bell)))) {
+            return;
+        }
+        Book b = book(level, bell);
+        Proposal pr = ofKind(b, kind);
+        if (pr == null || !pr.byPlayer || mine(pr, p)) {
+            return;
+        }
+        b.queue.remove(pr);
+        LifeState.save();
+        String what = kindName(pr.kind);
+        Treasury.note(level, bell, p.getName().getString() + " refused " + pr.byName + "'s vote to " + what);
+        Works.say(p, "You kept " + pr.byName + "'s proposal to " + what + " from the vote.", ChatFormatting.YELLOW);
+        ServerPlayer by = player(level, pr.by);
+        if (by != null) {
+            Works.say(by, "The Elder, " + p.getName().getString() + ", won't put your proposal to " + what + " to a vote.",
+                    ChatFormatting.RED);
+        }
+    }
+
     /** The player takes back what they proposed (of one kind, or all of it) before the vote's held. */
     static boolean withdraw(ServerLevel level, BlockPos bell, ServerPlayer p, String kind) {
         Book b = book(level, bell);
@@ -1277,6 +1300,9 @@ final class Votes {
             if (own) {
                 out.add(new Net.Row("Withdraw this proposal", "", List.of("minecraft:barrier"), "Withdraw",
                         "vote:withdraw:" + pr.kind));
+            } else if (live == null && pr.byPlayer && p.getUUID().toString().equals(Rank.elderPlayer(level, bell))) {
+                out.add(new Net.Row("Refuse this proposal", "As Elder, keep it from the vote", List.of("minecraft:barrier"),
+                        "Refuse", "vote:deny:" + pr.kind));
             }
         }
         return out;
@@ -1331,12 +1357,11 @@ final class Votes {
                 List.of("minecraft:iron_sword"), "Propose", "vote:targets"));
         out.add(new Net.Row("Propose a New Name", "Now " + Standing.placeName(level, bell), List.of("minecraft:name_tag"),
                 "Propose", "goto:" + Ledger.PROPOSE_NAME));
-        boolean advisor = Rank.atLeast(level, bell, p, Rank.ADVISOR);
-        String onlyAdvisors = Net.TIP + "Only Advisors and the Elder may propose this";
+        // anyone who may call a vote may propose these; the Elder may refuse to put them to the village
         out.add(new Net.Row("Propose a Title", "Put a villager forward for one of the village's titles",
-                List.of("minecraft:golden_helmet"), "Propose", advisor ? "goto:" + Ledger.PROPOSE_TITLE : onlyAdvisors));
+                List.of("minecraft:golden_helmet"), "Propose", "goto:" + Ledger.PROPOSE_TITLE));
         out.add(new Net.Row("Banish a Villager", "Send someone away from the village for good", List.of("minecraft:barrier"),
-                "Propose", advisor ? "goto:" + Ledger.PROPOSE_BANISH : onlyAdvisors));
+                "Propose", "goto:" + Ledger.PROPOSE_BANISH));
         List<Net.Row> people = new ArrayList<>();
         String elderId = Rank.elderPlayer(level, bell);
         for (ServerPlayer o : level.getEntitiesOfClass(ServerPlayer.class, new AABB(Crimes.main(level, bell)).inflate(96, 48, 96))) {
@@ -1520,6 +1545,10 @@ final class Votes {
 
     /** A Votes page action; returns the page to show next (-1 to leave it). */
     static int action(ServerLevel level, BlockPos bell, ServerPlayer p, String action) {
+        if (action.startsWith("vote:deny:")) {
+            deny(level, bell, p, action.substring("vote:deny:".length()));
+            return Ledger.VOTES;
+        }
         if (action.equals("vote:withdraw") || action.startsWith("vote:withdraw:")) {
             withdraw(level, bell, p, action.equals("vote:withdraw") ? null : action.substring("vote:withdraw:".length()));
             return Ledger.VOTES;
@@ -1596,10 +1625,6 @@ final class Votes {
                 }
             }
             case "title" -> {
-                if (!Rank.atLeast(level, bell, p, Rank.ADVISOR)) {
-                    Works.say(p, "Only Advisors and the Elder may propose a title.", ChatFormatting.RED);
-                    return -1;
-                }
                 String[] t = action.substring("vote:add:title:".length()).split(":", 2);
                 Mob m = t.length > 1 ? mob(level, t[1]) : null;
                 if (m != null) {
@@ -1608,10 +1633,6 @@ final class Votes {
                 }
             }
             case "banish" -> {
-                if (!Rank.atLeast(level, bell, p, Rank.ADVISOR)) {
-                    Works.say(p, "Only Advisors and the Elder may propose banishing.", ChatFormatting.RED);
-                    return -1;
-                }
                 Mob m = a.length > 1 ? mob(level, a[1]) : null;
                 if (m != null) {
                     String n = m.getName().getString();
