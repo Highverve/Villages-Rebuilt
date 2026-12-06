@@ -41,8 +41,9 @@ final class Life {
     private Life() {
     }
 
+    /** The singleplayer server, to act through Villages: Rebuilt; null on a multiplayer server or without that mod. */
     static IntegratedServer srv() {
-        return Minecraft.getInstance().getSingleplayerServer();
+        return VillageVoices.VR ? Minecraft.getInstance().getSingleplayerServer() : null;
     }
 
     static Mob serverMob(MinecraftServer srv, UUID id, ResourceKey<Level> dim) {
@@ -641,7 +642,7 @@ final class Life {
     }
 
     static boolean busy(Mob mob) {
-        return VillagesRebuiltApi.busy(mob.getUUID());
+        return VillageVoices.VR && VillagesRebuiltApi.busy(mob.getUUID());
     }
 
     static boolean trader(Mob mob) {

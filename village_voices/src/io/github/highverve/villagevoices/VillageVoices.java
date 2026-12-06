@@ -25,6 +25,11 @@ import org.slf4j.LoggerFactory;
 public final class VillageVoices {
     public static final String MODID = "village_voices";
     public static final Logger LOG = LoggerFactory.getLogger(MODID);
+    /**
+     * Is Villages: Rebuilt installed? It's optional: without it villagers still talk and remember, but have no feelings
+     * about the player to go on and can't act on what's said. Every call into it is behind this.
+     */
+    public static final boolean VR = net.neoforged.fml.ModList.get().isLoaded("villages_rebuilt");
 
     public VillageVoices(IEventBus modBus, net.neoforged.fml.ModContainer container) {
         VoicesSettings.load();
@@ -43,6 +48,8 @@ public final class VillageVoices {
         bus.addListener(EventPriority.NORMAL, false, ServerStartedEvent.class, WorldFacts::onServerStarted);
         bus.addListener(EventPriority.NORMAL, false, ServerStoppedEvent.class, WorldFacts::onServerStopped);
         bus.addListener(EventPriority.NORMAL, false, ServerTickEvent.Post.class, WorldFacts::onServerTick);
-        VillagesRebuiltApi.setListener(Reactions::onEvent);
+        if (VR) {
+            VillagesRebuiltApi.setListener(Reactions::onEvent);
+        }
     }
 }

@@ -9,7 +9,7 @@ authors="Highverve"
 displayURL="https://github.com/Highverve/Villages-Rebuilt"
 logoFile="village_voices.png"
 displayName="Village Voices"
-description='''Talk to villagers and named mobs through chat ("@Name ..."), answered by a local AI model, with memory, game awareness and villager-to-villager chatter. Shows its lines with Action Text and acts through Villages: Rebuilt. Client-side, singleplayer.'''
+description='''Talk to villagers and named mobs through chat ("@Name ..."), answered by a local AI model, with memory, game awareness and villager-to-villager chatter. Shows its lines with Action Text; with Villages: Rebuilt, villagers also act on what you say. Client-side.'''
 [[dependencies.village_voices]]
 modId="neoforge"
 type="required"
@@ -30,7 +30,7 @@ ordering="AFTER"
 side="CLIENT"
 [[dependencies.village_voices]]
 modId="villages_rebuilt"
-type="required"
+type="optional"
 versionRange="[1.0.0,)"
 ordering="AFTER"
 side="CLIENT"

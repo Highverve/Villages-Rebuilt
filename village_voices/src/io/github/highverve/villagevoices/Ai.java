@@ -183,6 +183,7 @@ final class Ai {
 
     private static String send(List<Msg> messages, int maxTokens, boolean mayStart) throws Exception {
         VoicesSettings cfg = VoicesSettings.get();
+        Cores.apply();
         JsonObject body = new JsonObject();
         body.addProperty("model", model(mayStart));
         body.addProperty("max_tokens", maxTokens);
@@ -256,6 +257,7 @@ final class Ai {
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
             p.waitFor(120, java.util.concurrent.TimeUnit.SECONDS);
             VillageVoices.LOG.info("[village_voices] Ran AI start command: {}", cmd);
+            Cores.apply(true);
             return true;
         } catch (Exception e) {
             VillageVoices.LOG.warn("[village_voices] AI start command failed: {}", e.toString());

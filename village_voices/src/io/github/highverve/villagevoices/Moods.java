@@ -94,7 +94,7 @@ final class Moods {
     }
 
     private static void refresh(Minecraft mc) {
-        IntegratedServer srv = mc.getSingleplayerServer();
+        IntegratedServer srv = Life.srv();
         if (srv == null) {
             return;
         }

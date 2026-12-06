@@ -80,6 +80,7 @@ final class VoicesConfigScreen extends Screen {
     public void onClose() {
         VoicesSettings.sanitize();
         VoicesSettings.save();
+        Cores.apply(); // at once, if the cores changed
         minecraft.setScreen(parent);
     }
 
@@ -107,6 +108,12 @@ final class VoicesConfigScreen extends Screen {
                         "How long to wait for a reply before giving up."));
         l.field("Start Command", s.aiStartCommand, 1024, v -> s.aiStartCommand = v,
                 "Run when the server can't be reached (at most once a minute).\nLeave blank to use start-ai.ps1 for LM Studio, if it's installed; \"none\" never runs anything.");
+        int threads = Cores.threads();
+        l.pair(slider("LM Studio Cores", 0, threads, 1, s.aiCpuCores, v -> s.aiCpuCores = (int) v,
+                v -> (int) v == 0 ? "No limit" : (int) v + " of " + threads,
+                "Windows: keeps LM Studio on this many of your processor's threads (the last ones), leaving the rest to"
+                        + " Minecraft. Fewer keeps the game smoother; more gives faster replies.\nFor the best speed, set"
+                        + " LM Studio's CPU Thread Pool Size to the same number."), null);
         Button test = Button.builder(Component.literal("Test Connection"), b -> test()).width(150)
                 .tooltip(Tooltip.create(Component.literal("Asks the server which models it has, and checks the model above is one of them.")))
                 .build();

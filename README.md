@@ -57,7 +57,7 @@ Three interlinked NeoForge mods for Minecraft 1.21.1.
 | ------------------ | ----------------- | ----------------------------------------------------------------------------------------------------------- |
 | **Action Text**    | `action_text/`    | Speech bubbles over mobs and blocks, with scripted lines for vanilla and many popular mods.                 |
 | **Villages: Rebuilt**   | `villages_rebuilt/`   | Villages that grow, build, hold votes, keep records, and defend themselves, with a Ledger to manage it all. |
-| **Village Voices** | `village_voices/` | Conversations and reactions for villagers. Needs Action Text and Villages: Rebuilt.                              |
+| **Village Voices** | `village_voices/` | Conversations and reactions for villagers. Needs Action Text; best with Villages: Rebuilt.                         |
 
 ## Requirements
 
@@ -70,10 +70,8 @@ All three need **Minecraft 1.21.1** and **NeoForge 21.1** or newer.
 
 ### Villages: Rebuilt (client and server)
 
-- No other mods are required.
-- Recommended:
-  - **[Guard Villagers](https://modrinth.com/mod/guard-villagers)**. The village's guards (patrols, arrests, jails and target hunting) are Guard Villagers' guards. Without it, iron golems are the village's only defenders.
-  - **Action Text** and **Village Voices**, so villagers speak their reactions.
+- Requires **[Guard Villagers](https://modrinth.com/mod/guard-villagers)** 2.4 or newer. The village's guards (patrols, arrests, jails and target hunting) are Guard Villagers' guards.
+- Recommended: **Action Text** and **Village Voices**, so villagers speak their reactions.
 - Optional:
   - **[Jade](https://modrinth.com/mod/jade)** shows your regard with a villager or guard, and a village's name, population and your standing when you look at its bell.
   - **[Waystones](https://modrinth.com/mod/waystones)** names a village after the waystone that stands in it.
@@ -81,15 +79,57 @@ All three need **Minecraft 1.21.1** and **NeoForge 21.1** or newer.
   - **Towns and Towers**, **Oh The Biomes We've Gone** and **Biomes O' Plenty** villages and building styles.
   - **Friends & Foes** and **Golem Overhaul** golems.
 
-### Village Voices (client only, singleplayer)
+### Village Voices (client only)
 
-- Requires **Action Text** and **Village: Rebuilt**.
-- Needs a **local AI model server** for conversations, using an OpenAI-compatible API:
-  - **[LM Studio](https://lmstudio.ai)** is the default, at `http://127.0.0.1:1234/v1`. Ollama (`http://127.0.0.1:11434/v1`), llama.cpp and similar servers also work.
-  - The default model setting is a model loaded under the id `action-text`. It's tuned for **Qwen3 8B**: replies get Qwen3's `/no_think` switch.
-  - Settings are in `config/village_voices/settings.json`: `aiUrl`, `aiModel`, `aiNoThink`, `aiStartCommand` and others.
-  - On Windows with LM Studio, the mod can write `config/action_text/start-ai.ps1`. That script starts the server and loads the model on the CPU, so it doesn't compete with Minecraft for the GPU.
+- Requires **Action Text**.
+- Needs an **AI model server** for conversations: LM Studio, Ollama, llama.cpp or any other OpenAI-compatible server. See [Setting up Village Voices](#setting-up-village-voices).
+- Best with **Villages: Rebuilt**, in singleplayer: villagers then know how they feel about you and act on what you say (follow, pay, build, call the guards...). Without it, or on a multiplayer server, they still talk and remember you, but can't act or know how the village sees you.
 - Without a model server, the scripted lines (greetings, crowd chatter, reactions) still work. Only the AI conversations are off.
+
+## Setting up Village Voices
+
+Village Voices sends what you say to an AI model running on your own computer, and shows the reply over the villager's head. Nothing goes online unless you point it at an online server yourself.
+
+### With LM Studio (the default)
+
+1. Install **[LM Studio](https://lmstudio.ai)**.
+2. In LM Studio, download a model. **Qwen3 8B** is what the mod is tuned for. On a weaker computer, **Qwen3 4B** is faster and still works well. Any chat model works, but see *Skip Thinking* below.
+3. Open the **Developer** tab, turn the server on, and load the model. The server runs at `http://127.0.0.1:1234/v1`, which is the mod's default.
+4. In Minecraft, open **Mods → Village Voices → Config** and press **Test Connection**. It lists the models the server has and checks that one will be used.
+5. Look at a villager, open chat (it fills in `@Name` for you), and say something.
+
+The **Model** setting is `action-text` by default. If the server has no model by that name, the first model it lists is used, so a single loaded model just works. To pick one of several, enter its id as the server lists it.
+
+### Starting it automatically (Windows, LM Studio)
+
+When **Start Command** is blank and LM Studio's command-line tool is installed, the mod writes `config/village_voices/start-ai.ps1` and runs it whenever the server can't be reached. The script starts LM Studio's server and loads Qwen3 8B as `action-text`, on the CPU only, so it never takes graphics memory from Minecraft. Replies are slower on the CPU, but the game stays smooth.
+
+- It needs Qwen3 8B downloaded in LM Studio (`qwen3-8b`). Edit the script to load a different model.
+- If you'd rather load the model yourself (on the GPU, say), set **Start Command** to `none` and clear the **Model** field, or enter your model's id.
+- Any other command works too: Start Command can run whatever starts your server.
+
+### Other servers
+
+| Server | Server URL | Model |
+| --- | --- | --- |
+| **[Ollama](https://ollama.com)** | `http://127.0.0.1:11434/v1` | the model's name, e.g. `qwen3:8b` (after `ollama pull qwen3:8b`) |
+| **llama.cpp** (`llama-server`) | `http://127.0.0.1:8080/v1` | leave blank |
+| Online or remote servers | the provider's OpenAI-compatible URL | the provider's model name, plus your **API Key** |
+
+### Settings worth knowing
+
+- **Skip Thinking** adds Qwen3's `/no_think` switch so replies come quickly. Turn it off for other model families.
+- **LM Studio Cores** (Windows) keeps LM Studio on that many of your processor's threads, leaving the rest to Minecraft. It starts at a third of them. Fewer keeps the game smoother; more gives faster replies. For the best speed, set LM Studio's *CPU Thread Pool Size* to the same number. "No limit" leaves LM Studio alone.
+- **Timeout** is how long to wait for a reply. Raise it if replies on a slow computer get cut off.
+- **Talk Range** is how close you must be, looking at a villager, for chat to fill in their name. **Hear Range** is how far away they can be and still hear an `@Name` you type yourself.
+- **Villager Chatter** has villagers talk among themselves now and then. Turn it off to save your computer the work.
+
+### Privacy
+
+- Your messages, along with what the villager needs to answer (names, what's around you, their memories of you), go to the server in **Server URL**. With a local server, that never leaves your computer.
+- With an online server, it goes to that provider, and may cost money per message.
+- The **API Key** is kept as plain text in `config/village_voices/settings.json`.
+- Villagers' memories are kept in your world save (singleplayer) or in `config/village_voices/servers/` (multiplayer).
 
 ### Recommended companions
 

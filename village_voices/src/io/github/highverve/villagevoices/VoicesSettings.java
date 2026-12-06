@@ -28,6 +28,8 @@ public final class VoicesSettings {
     public int aiTimeoutSeconds = 60;
     /** If the server is not reachable, run this (at most once a minute). Default starts LM Studio's server; "none" = never. */
     public String aiStartCommand = "";
+    /** Windows: keep LM Studio on the processor's last this-many threads, leaving the rest to Minecraft; 0 = no limit. */
+    public int aiCpuCores = Cores.defaultCores();
     /** Blocks: looking at a talkable mob this close pre-fills "@Name " when you open chat. */
     public double aiTalkRange = 6.0;
     /** Blocks: how far away a mob can be and still hear "@Name ..." typed by hand. */
@@ -79,9 +81,9 @@ public final class VoicesSettings {
                         "if ($loaded -notmatch 'action-text') {",
                         "  & $lms load qwen3-8b --gpu off -c 4096 --parallel 1 --ttl 3600 --identifier action-text -y | Out-Null",
                         "}",
+                        "# Village Voices keeps LM Studio on the cores set by LM Studio Cores in its settings.",
                         "Get-Process -Name 'LM Studio' -ErrorAction SilentlyContinue | ForEach-Object {",
                         "  try { $_.PriorityClass = 'BelowNormal' } catch {}",
-                        "  try { $_.ProcessorAffinity = [IntPtr]0xFF0000 } catch {}",
                         "}", ""), StandardCharsets.UTF_8);
             }
             return "powershell -NoProfile -ExecutionPolicy Bypass -File \"" + ps1 + "\"";
@@ -138,6 +140,7 @@ public final class VoicesSettings {
         if (s.aiApiKey == null) {
             s.aiApiKey = "";
         }
+        s.aiCpuCores = Math.max(0, Math.min(Cores.threads(), s.aiCpuCores));
         if (s.aiStartCommand == null || s.aiStartCommand.isBlank()) {
             s.aiStartCommand = writeStartScript();
         }

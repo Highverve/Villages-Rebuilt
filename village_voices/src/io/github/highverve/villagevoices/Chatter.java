@@ -88,7 +88,7 @@ final class Chatter {
             return false;
         }
         // no idle AI gossip during a funeral or wedding: the scripted crowd lines speak for the crowd then
-        if (io.github.highverve.villagesrebuilt.VillagesRebuiltApi.gatheringNear(player)) {
+        if (VillageVoices.VR && io.github.highverve.villagesrebuilt.VillagesRebuiltApi.gatheringNear(player)) {
             return false;
         }
         List<Mob> cands = mc.level.getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(14), m ->

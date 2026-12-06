@@ -62,8 +62,8 @@ final class Talk {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        boolean jailed = mc.player != null && VillagesRebuiltApi.jailAsked(mc.player.getUUID());
-        boolean voting = !jailed && mc.player != null && VillagesRebuiltApi.voteNear(mc.player.getUUID());
+        boolean jailed = VillageVoices.VR && mc.player != null && VillagesRebuiltApi.jailAsked(mc.player.getUUID());
+        boolean voting = VillageVoices.VR && !jailed && mc.player != null && VillagesRebuiltApi.voteNear(mc.player.getUUID());
         if (!voting && !jailed && !Ai.enabled()) {
             return;
         }
@@ -149,14 +149,14 @@ final class Talk {
 
     static void onChat(ClientChatEvent e) {
         String msg = e.getMessage();
-        if (msg != null && msg.toLowerCase(Locale.ROOT).matches("@jail(\\s.*)?")) {
+        if (VillageVoices.VR && msg != null && msg.toLowerCase(Locale.ROOT).matches("@jail(\\s.*)?")) {
             // in jail with the fines read: pay, or refuse
             e.setCanceled(true);
             remember(msg);
             VoteSpeech.jail(msg.substring(5).trim());
             return;
         }
-        if (msg != null && msg.toLowerCase(Locale.ROOT).matches("@vote(\\s.*)?")) {
+        if (VillageVoices.VR && msg != null && msg.toLowerCase(Locale.ROOT).matches("@vote(\\s.*)?")) {
             // a vote at the village bell: read as a yes or a no (plain words at once, the model for the rest)
             e.setCanceled(true);
             remember(msg);
@@ -250,8 +250,8 @@ final class Talk {
         if (Life.isGuard(target) && JAIL_ASK.matcher(said.toLowerCase(Locale.ROOT)).find() && askJail(target, p, said)) {
             return; // a guard asked to take them to jail, and did
         }
-        if (mc.getSingleplayerServer() == null // on a server, only it knows who's asking: VoteSpeech sends it on
-                || VillagesRebuiltApi.voteAsked(target.getUUID(), mc.player.getUUID())) {
+        if (VillageVoices.VR && (mc.getSingleplayerServer() == null // on a server, only it knows who's asking: sent on
+                || VillagesRebuiltApi.voteAsked(target.getUUID(), mc.player.getUUID()))) {
             VoteSpeech.answer(target.getUUID(), said); // they asked the Elder for a vote: this may be the answer
         }
         say(target, p, said, null);
@@ -269,7 +269,7 @@ final class Talk {
     /** The guard takes them to a cell (true), or can't (false: the model answers, knowing why). */
     private static boolean askJail(Mob guard, Persona p, String said) {
         Minecraft mc = Minecraft.getInstance();
-        var srv = mc.getSingleplayerServer();
+        var srv = Life.srv();
         if (srv == null || mc.player == null) {
             return false;
         }

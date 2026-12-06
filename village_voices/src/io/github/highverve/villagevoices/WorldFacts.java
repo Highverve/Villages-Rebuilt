@@ -122,7 +122,11 @@ final class WorldFacts {
     static void onDeath(LivingDeathEvent e) {
         if (!e.getEntity().level().isClientSide()) {
             // a villager killed by a zombie may turn into one instead: only a death if they didn't
-            io.github.highverve.villagesrebuilt.VillagesRebuiltApi.unlessTurned(e, () -> noteDeath(e));
+            if (VillageVoices.VR) {
+                io.github.highverve.villagesrebuilt.VillagesRebuiltApi.unlessTurned(e, () -> noteDeath(e));
+            } else {
+                noteDeath(e);
+            }
         }
     }
 
@@ -190,7 +194,7 @@ final class WorldFacts {
             List<Place> found = scan(p.serverLevel(), p.getBlockX(), p.getBlockZ());
             java.util.Map<String, String> towns = new java.util.HashMap<>();
             for (Place pl : found) {
-                if (pl.name().contains("village")) {
+                if (VillageVoices.VR && pl.name().contains("village")) {
                     int r = Math.max(pl.maxX() - pl.minX(), pl.maxZ() - pl.minZ()) / 2 + 48;
                     String t = io.github.highverve.villagesrebuilt.VillagesRebuiltApi.villageName(p.serverLevel(), pl.x(), pl.z(), r);
                     if (t != null) {
@@ -468,7 +472,8 @@ final class WorldFacts {
             }
         }
         // villages founded by players have no structure of their own
-        for (String[] s : io.github.highverve.villagesrebuilt.VillagesRebuiltApi.settlements(level)) {
+        for (String[] s : VillageVoices.VR ? io.github.highverve.villagesrebuilt.VillagesRebuiltApi.settlements(level)
+                : java.util.List.<String[]>of()) {
             int x = Integer.parseInt(s[2]), y = Integer.parseInt(s[3]), z = Integer.parseInt(s[4]);
             int rad = Integer.parseInt(s[5]);
             if (Math.abs(x - px) <= VoicesSettings.get().aiStructureRange + rad
