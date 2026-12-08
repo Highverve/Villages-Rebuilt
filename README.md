@@ -139,6 +139,13 @@ None of these are required, but Villages: Rebuilt plays best with them:
 - **Enhanced Celestials 2** (Core and Default Lunar Events), plus add-ons like **Horde Moon 2**, **Spider Moon 2** and **Ender Moon 2**, for lunar events that bring harder nights, giving the guards, militia and night watch something to face.
 - **Improved Mobs**, so monsters pick up and use weapons and armor, making raids on the village more dangerous.
 
+## Conflicts
+
+The village bell is the heart of Villages: Rebuilt. Right-clicking it opens the Village Ledger; sneak-right-clicking it rings the bell or uses a village key. Villagers also gather, hold events and stand trial there. That makes these worth a look:
+
+- **Any mod that changes bell behavior.** A mod that claims the bell's plain right-click can keep the Ledger from opening; one that moves, replaces or removes village bells can leave a village without its center.
+- **Mods that add their own bell interactions** may be fine, as long as they use a different click. For example, **Wandering Trader Express** opens its own screen on sneak + right-click with an emerald in hand, which Villages: Rebuilt leaves alone (it doesn't take sneak-clicks with plain items). Untested together, though, so tell me if they clash.
+
 ## Building
 
 The mods build with plain `javac` against the libraries the vanilla launcher installs, without Gradle.
