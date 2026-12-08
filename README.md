@@ -1,5 +1,5 @@
 <p align="center">
-<img width="550" height="199" alt="Villages" src="https://github.com/user-attachments/assets/29f04824-8ea1-4147-b19c-8f62cd5ea08c" />
+<img width="1100" height="398" alt="Vilages: Rebuilt" src="https://github.com/user-attachments/assets/333ba288-6809-4dfa-8b0b-813eae571ed6" />
 </p>
 
 # Villages: Rebuilt
