@@ -1178,10 +1178,11 @@ final class Expeditions {
             Treasury.note(level, main, names(t) + " raided old dungeons and brought back " + g[0] + " things");
         } else if (t.plan.act.equals(MINES)) {
             int em = 0;
+            int lo = Math.max(1, LifeSettings.get().minesEmeraldsMin), hi = Math.max(lo, LifeSettings.get().minesEmeraldsMax);
             for (Member m : t.party) {
-                em += m.hurt ? Mth.nextInt(r, 0, 2) : Mth.nextInt(r, 1, 4);
+                em += m.hurt ? Mth.nextInt(r, 1, Math.max(1, lo - 1)) : Mth.nextInt(r, lo, hi);
             }
-            em = Math.max(n == 1 && empty ? 0 : 1, em);
+            em = n == 1 && empty ? 0 : Math.max(1, em); // a lone villager hurt may come back with nothing
             Treasury.add(level, main, em, "from the Emerald Mines", false);
             tell(level, main, head + ": " + Msg.g(em + (em == 1 ? " emerald" : " emeralds")) + " for the treasury." + hurtNote,
                     ChatFormatting.GOLD);

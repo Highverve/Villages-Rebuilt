@@ -416,6 +416,8 @@ public final class LifeSettings {
     /** Expeditions: open at this many villagers; the village sends its own every this many days. */
     public boolean expeditions = true;
     public int expeditionVillagers = 7, expeditionAutoDays = 2;
+    /** Emerald Mines: emeralds each villager brings back (one who comes back hurt: 1 to one less than the low end). */
+    public int minesEmeraldsMin = 4, minesEmeraldsMax = 7;
     /** Golems with this much health or more are guardians (one per ten villagers, like iron golems). */
     public float recruitGuardianHealth = 60;
     /** Fighting animals that may still be recruited as livestock, and entities never offered. */

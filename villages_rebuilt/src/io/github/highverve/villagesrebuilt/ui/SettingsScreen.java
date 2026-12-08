@@ -194,6 +194,8 @@ public final class SettingsScreen extends Screen {
         t.num("rumorDays", "Rumors Last", 1, 60, 1, days, "How long other towns remember a rumor.");
         t.num("expeditionVillagers", "Expeditions From", 2, 30, 1, v -> (int) v + " villagers", "How big a village has to be before expeditions open.");
         t.num("expeditionAutoDays", "Own Expedition Every", 1, 14, 1, days, "How often a village sends an expedition of its own.");
+        t.num("minesEmeraldsMin", "Mines: Fewest", 1, 32, 1, emeralds, "Fewest emeralds each villager brings back from the Emerald Mines. One who comes back hurt brings 1 to one less than this.");
+        t.num("minesEmeraldsMax", "Mines: Most", 1, 64, 1, emeralds, "Most emeralds each villager brings back from the Emerald Mines.");
         t.num("pestChance", "Pest Chance", 0, 100, 1, intPercent, "Chance one of the world's own villages counts its commonest animal a pest.");
         return t;
     }
