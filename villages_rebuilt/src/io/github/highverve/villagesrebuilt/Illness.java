@@ -33,7 +33,8 @@ final class Illness {
     }
 
     static void tick(MinecraftServer srv) {
-        if (!LifeSettings.get().illness) {
+        // the cure comes by asking the cleric for a remedy, which takes Village Voices: without it, no one falls ill
+        if (!LifeSettings.get().illness || !net.neoforged.fml.ModList.get().isLoaded("village_voices")) {
             return;
         }
         boolean minute = srv.getTickCount() % 1200 == 0;

@@ -1450,6 +1450,10 @@ final class Works {
             offers.add(new MerchantOffer(new ItemCost(Items.EMERALD, hammerPrice), hammer(), 3, 5, 0.05f));
         }
         Seals.offer(level, v);
+        if (e.getEntity() instanceof ServerPlayer sp) {
+            Settlements.offerCharter(level, v, sp); // for whoever's opening the trades, by their standing
+            Builds.offerStakes(level, v, sp);
+        }
     }
 
     // ---------------------------------------------------------------- the Ledger

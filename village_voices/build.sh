@@ -17,5 +17,6 @@ OUT="$HERE/build"
 rm -rf "$OUT"; mkdir -p "$OUT/classes"
 "$JDK/javac" --release 21 -encoding UTF-8 -nowarn -proc:none -d "$OUT/classes" -cp "$CP" "$HERE"/src/io/github/highverve/villagevoices/*.java
 cp -r "$HERE/res/." "$OUT/classes/"
+cp "$HERE/../LICENSE" "$OUT/classes/META-INF/LICENSE" 2>/dev/null || { mkdir -p "$OUT/classes/META-INF"; cp "$HERE/../LICENSE" "$OUT/classes/META-INF/LICENSE"; }
 "$JDK/jar" --create --file "$OUT/village_voices-1.0.0.jar" -C "$OUT/classes" .
 echo "Built $OUT/village_voices-1.0.0.jar"

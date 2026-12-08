@@ -1541,24 +1541,23 @@ final class Jails {
 
     /** A guard's blow that leaves a monster on a tenth of its health or less: now and then, into a cell with it. */
     static void onMobDamage(LivingDamageEvent.Pre e) {
-        if (e.getEntity() instanceof net.minecraft.world.entity.monster.ZombieVillager zvm && zvm.level() instanceof ServerLevel
-                && zvm.getHealth() - e.getNewDamage() <= 0) {
-            // a zombie villager's last blow: why it wasn't taken prisoner, if it isn't (for testing the catch)
-            var by = e.getSource().getEntity();
-            VillagesRebuilt.LOG.info("[villages_rebuilt] Zombie villager {} dealt a last blow by {} ({}; guard {}, capturable {}, chance {})",
-                    zvm.getName().getString(), by == null ? e.getSource().getMsgId() : by.getName().getString(),
-                    by == null ? "-" : BuiltInRegistries.ENTITY_TYPE.getKey(by.getType()), by != null && GuardCompat.isGuard(by),
-                    capturable(zvm), LifeSettings.get().zombieCaptureChance);
-        }
+        // if (e.getEntity() instanceof net.minecraft.world.entity.monster.ZombieVillager zvm && zvm.level() instanceof ServerLevel
+        //         && zvm.getHealth() - e.getNewDamage() <= 0) {
+        //     // a zombie villager's last blow: why it wasn't taken prisoner, if it isn't (for testing the catch)
+        //     var by = e.getSource().getEntity();
+        //     VillagesRebuilt.LOG.info("[villages_rebuilt] Zombie villager {} dealt a last blow by {} ({}; guard {}, capturable {}, chance {})",
+        //             zvm.getName().getString(), by == null ? e.getSource().getMsgId() : by.getName().getString(),
+        //             by == null ? "-" : BuiltInRegistries.ENTITY_TYPE.getKey(by.getType()), by != null && GuardCompat.isGuard(by),
+        //             capturable(zvm), LifeSettings.get().zombieCaptureChance);
+        // }
         if (!(e.getEntity() instanceof Mob m) || !(m.level() instanceof ServerLevel level) || !LifeSettings.get().jails
-                || !(e.getSource().getEntity() instanceof Mob by) || m.getHealth() - e.getNewDamage() > m.getMaxHealth() * 0.1f
+                || !(e.getSource().getEntity() instanceof LivingEntity by) || m.getHealth() - e.getNewDamage() > m.getMaxHealth() * 0.1f
                 || !capturable(m)) {
             return;
         }
-        // zombie villagers (someone's neighbour, maybe): half the time, by golems too
+        // zombie villagers (someone's neighbour, maybe): by golems too
         boolean zv = m instanceof net.minecraft.world.entity.monster.ZombieVillager;
-        if (!(GuardCompat.isGuard(by) || zv && by instanceof IronGolem)
-                || RNG.nextInt(100) >= (zv ? LifeSettings.get().zombieCaptureChance : LifeSettings.get().captureChance)) {
+        if (!(by instanceof ServerPlayer || GuardCompat.isGuard(by) || zv && by instanceof IronGolem)) {
             return;
         }
         BlockPos bell = Crimes.bell(level, m.blockPosition(), 96);
@@ -1566,6 +1565,9 @@ final class Jails {
             return;
         }
         BlockPos main = Crimes.main(level, bell);
+        if (RNG.nextInt(100) >= captureChance(level, main, by, zv)) {
+            return;
+        }
         String vk = Builds.vkey(level, main);
         Book b = LifeState.data.jails.get(vk);
         Cell c = b == null ? null : freeCell(level, b, false);
@@ -1577,9 +1579,33 @@ final class Jails {
         }
         e.setNewDamage(0);
         capture(level, m, vk, c, by);
+        if (zv && by instanceof ServerPlayer p) {
+            for (net.minecraft.world.entity.npc.Villager v : Membership.folk(level, main, true)) {
+                Regard.adjust(v, p, 1); // a neighbour saved
+            }
+        }
     }
 
-    private static void capture(ServerLevel level, Mob m, String vk, Cell c, Mob guard) {
+    /**
+     * The chance (percent) this one takes a beaten monster prisoner here, by rank: a stranger, a resident (or a guard
+     * or golem with no title), a Marshal or Wallwarden, an Advisor or the Elder. Players and guards alike.
+     */
+    static int captureChance(ServerLevel level, BlockPos main, LivingEntity by, boolean zv) {
+        int tier = 1;
+        if (by instanceof ServerPlayer p) {
+            int rank = Rank.of(level, main, p);
+            tier = rank >= Rank.ADVISOR ? 3 : Roles.holds(level, main, p, Roles.MARSHAL) || Roles.holds(level, main, p, Roles.WALLWARDEN) ? 2
+                    : rank >= Rank.RESIDENT ? 1 : 0;
+        } else if (by instanceof Mob guard && !(by instanceof IronGolem)) {
+            String t = Roles.titleOf(guard);
+            tier = Roles.name(Roles.ADVISOR).equals(t) ? 3 : Roles.name(Roles.MARSHAL).equals(t) || Roles.name(Roles.WALLWARDEN).equals(t) ? 2 : 1;
+        }
+        LifeSettings s = LifeSettings.get();
+        return zv ? new int[]{s.strangerZombieCaptureChance, s.zombieCaptureChance, s.titleZombieCaptureChance, s.advisorZombieCaptureChance}[tier]
+                : new int[]{s.strangerCaptureChance, s.captureChance, s.titleCaptureChance, s.advisorCaptureChance}[tier];
+    }
+
+    private static void capture(ServerLevel level, Mob m, String vk, Cell c, LivingEntity guard) {
         m.stopRiding();
         m.ejectPassengers();
         m.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, net.minecraft.world.item.ItemStack.EMPTY);
@@ -1597,7 +1623,9 @@ final class Jails {
         m.setDeltaMovement(Vec3.ZERO);
         m.getNavigation().stop();
         m.setRemainingFireTicks(0);
-        guard.setTarget(null);
+        if (guard instanceof Mob gm) {
+            gm.setTarget(null);
+        }
         c.who = m.getUUID().toString();
         c.name = name;
         c.kind = BuiltInRegistries.ENTITY_TYPE.getKey(m.getType()).toString();
@@ -1622,13 +1650,14 @@ final class Jails {
                 : " ~~With no " + Msg.CLERIC + " to cure them, they'll face Trial Day.~~";
         for (ServerPlayer p : level.players()) {
             if (p.distanceToSqr(c.centre()) < 96 * 96) {
+                String who = guard instanceof ServerPlayer sp ? (sp == p ? "You have" : Msg.g(sp.getName().getString()) + " has") : "The " + by + " have";
                 Works.say(p, (zv && m.getPersistentData().getBoolean(JAILNAME) == false
-                        ? "The " + by + " have caught " + Msg.b(name) + ", now a zombie villager, and locked them in the " + Msg.g("jail") + "."
-                        : "The " + by + " have caught " + article(name) + Msg.b(name) + " and locked it in the " + Msg.g("jail") + ".")
+                        ? who + " caught " + Msg.b(name) + ", now a zombie villager, and locked them in the " + Msg.g("jail") + "."
+                        : who + " caught " + article(name) + Msg.b(name) + " and locked it in the " + Msg.g("jail") + ".")
                         + (k.isEmpty() ? "" : " ~~" + k + ".~~") + after, ChatFormatting.GOLD);
             }
         }
-        VillagesRebuilt.LOG.info("[villages_rebuilt] Guards caught a {} for the jail at {},{},{}", name, c.x, c.y, c.z);
+        VillagesRebuilt.LOG.info("[villages_rebuilt] {} caught a {} for the jail at {},{},{}", guard.getName().getString(), name, c.x, c.y, c.z);
     }
 
     private static String article(String name) {

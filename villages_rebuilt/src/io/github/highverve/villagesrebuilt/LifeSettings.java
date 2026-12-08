@@ -57,10 +57,19 @@ public final class LifeSettings {
     public boolean jails = true;
     /** Breaking out of jail (or someone else out). */
     public int jailBreakFine = 10;
-    /** Jails: the chance (percent) a guard takes a beaten monster (a tenth of its health left) prisoner. */
+    /**
+     * Jails: the chance (percent) a beaten monster (a tenth of its health left) is taken prisoner, by the rank of who
+     * beat it: a stranger, a resident (and a guard or golem with no title), a Marshal or Wallwarden, an Advisor or Elder.
+     */
+    public int strangerCaptureChance = 0;
     public int captureChance = 10;
+    public int titleCaptureChance = 30;
+    public int advisorCaptureChance = 30;
     /** Jails: the same for a beaten zombie villager (who can then be cured by the village's cleric). */
+    public int strangerZombieCaptureChance = 20;
     public int zombieCaptureChance = 50;
+    public int titleZombieCaptureChance = 75;
+    public int advisorZombieCaptureChance = 100;
     /** Targets: the chance (percent) one of the world's own villages counts its commonest animal a pest. */
     public int pestChance = 20;
     /** Writing on (or wiping) a sign in a village, outside your own house; and one of the village's own signs. */

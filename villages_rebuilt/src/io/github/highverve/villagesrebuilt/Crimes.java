@@ -260,7 +260,8 @@ final class Crimes {
         boolean same = reason.equals(c.lastReason) && now - c.lastAdd < 200;
         c.lastReason = reason;
         c.lastAdd = now;
-        if (c.fine <= 0) {
+        boolean fresh = c.fine <= 0;
+        if (fresh) {
             c.fineSince = now;
         }
         if (!same) {
@@ -286,6 +287,9 @@ final class Crimes {
         }
         VillagesRebuilt.LOG.info("[villages_rebuilt] {}: {} (fine now {})", p.getName().getString(), reason, c.fine);
         LifeState.save();
+        if (fresh && c.fine > 0 && p instanceof ServerPlayer sp) {
+            Fines.hint(level, where, sp); // a new fine: how to settle it
+        }
     }
 
     // ---------------------------------------------------------------- threats
@@ -690,6 +694,11 @@ final class Crimes {
 
     /** In jail: every emerald owed paid from their pockets at once. False if they haven't enough. */
     static boolean payFromPockets(ServerLevel level, BlockPos where, ServerPlayer p, Mob guard) {
+        return payFromPockets(level, where, p, guard, " in jail");
+    }
+
+    /** The whole fine from the player's pockets, if they have it; true when nothing's left owing. */
+    static boolean payFromPockets(ServerLevel level, BlockPos where, ServerPlayer p, Mob guard, String how) {
         BlockPos bell = anchor(level, where, 96, p.getUUID(), false);
         LifeState.Crime c = rec(level, bell, p.getUUID(), false);
         if (c == null || c.fine <= 0) {
@@ -701,8 +710,8 @@ final class Crimes {
         }
         p.getInventory().clearOrCountMatchingItems(s -> s.is(Items.EMERALD), owed, p.inventoryMenu.getCraftSlots());
         p.inventoryMenu.broadcastChanges();
-        Treasury.add(level, bell, owed, "fine paid by " + p.getName().getString() + " in jail", false);
-        settled(level, bell, p, c, null);
+        Treasury.add(level, bell, owed, "fine paid by " + p.getName().getString() + how, false);
+        settled(level, bell, p, c, how.equals(" in jail") ? null : guard); // in jail, the release says it
         LifeState.save();
         return true;
     }

@@ -45,6 +45,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.trading.ItemCost;
+import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
@@ -4729,6 +4731,14 @@ final class Builds {
 
     /** @param gift the Standing reward's key, or null for a paid commission */
     static void giveStake(Mob elder, ServerPlayer p, String size, String gift) {
+        BehaviorUtils.throwItem(elder, stakeItem(size, p.getUUID(), gift, false), p.position());
+    }
+
+    /**
+     * A builder's stake for a house of this size. Owned by one player (a paid commission, or the Standing reward), or
+     * bought from the elder's trades: then it's for whoever's paid order it matches.
+     */
+    static ItemStack stakeItem(String size, UUID owner, String gift, boolean bought) {
         ItemStack s = new ItemStack(ModItems.BUILDERS_STAKE.get());
         String title = "Builder's Stake (" + Character.toUpperCase(size.charAt(0)) + size.substring(1) + " House)";
         s.set(DataComponents.CUSTOM_NAME, Component.literal(title).setStyle(Style.EMPTY.withItalic(false)
@@ -4739,12 +4749,99 @@ final class Builds {
         s.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
         CustomData.update(DataComponents.CUSTOM_DATA, s, t -> {
             t.putString(STAKE, size);
-            t.putUUID(STAKE + "_owner", p.getUUID());
+            if (owner != null) {
+                t.putUUID(STAKE + "_owner", owner);
+            }
             if (gift != null) {
                 t.putString(STAKE + "_gift", gift);
             }
+            if (bought) {
+                t.putBoolean(STAKE + "_bought", true);
+            }
         });
-        BehaviorUtils.throwItem(elder, s, p.position());
+        return s;
+    }
+
+    /** House sizes the builders have plans for in this village's style (large only where real large plans exist). */
+    static List<String> stakeSizes(ServerLevel level, BlockPos bell) {
+        String style = style(level, bell), folder = folder(level, bell);
+        List<String> out = new ArrayList<>();
+        for (String size : List.of("small", "medium")) {
+            String id = pick(level, folder, style, size, true);
+            if (id != null && tpl(level, id) != null) {
+                out.add(size);
+            }
+        }
+        boolean large = style.equals("plains") && (folder == null || folder.startsWith("minecraft:"));
+        for (String id : templates(level, folder, style, "large")) {
+            large |= tpl(level, id) != null;
+        }
+        if (large) {
+            out.add("large");
+        }
+        return out;
+    }
+
+    /**
+     * The elder's trades: a builder's stake for each house size the village can build, for whoever opens them with
+     * standing enough (houseStanding) and no house order already open. Put back each time the trades are opened.
+     */
+    static void offerStakes(ServerLevel level, Villager elder, ServerPlayer p) {
+        var offers = elder.getOffers();
+        offers.removeIf(o -> isStake(o.getResult()));
+        BlockPos near = Crimes.bell(level, elder.blockPosition(), 64);
+        if (!LifeSettings.get().commissions || near == null
+                || LifeState.data.commissions.containsKey(p.getUUID().toString())) {
+            return;
+        }
+        BlockPos bell = Crimes.main(level, near);
+        if (Crimes.villageRegard(level, bell, p) < LifeSettings.get().houseStanding) {
+            return;
+        }
+        for (String size : stakeSizes(level, bell)) {
+            int price = price(size);
+            offers.add(new MerchantOffer(new ItemCost(Items.EMERALD, Math.min(64, price)),
+                    price > 64 ? java.util.Optional.of(new ItemCost(Items.EMERALD, Math.min(64, price - 64)))
+                            : java.util.Optional.empty(),
+                    stakeItem(size, null, null, true), 0, 1, 10, 0.05f));
+        }
+    }
+
+    /** A stake bought from the elder's trades: the house order goes on record, paid in full. One order at a time. */
+    static void onTrade(net.neoforged.neoforge.event.entity.player.TradeWithVillagerEvent e) {
+        ItemStack got = e.getMerchantOffer().getResult();
+        if (!isStake(got) || !(e.getEntity() instanceof ServerPlayer p) || !(e.getAbstractVillager() instanceof Villager elder)
+                || !(elder.level() instanceof ServerLevel level)) {
+            return;
+        }
+        CustomData cd = got.get(DataComponents.CUSTOM_DATA);
+        if (cd == null || !cd.copyTag().getBoolean(STAKE + "_bought")) {
+            return;
+        }
+        String size = cd.copyTag().getString(STAKE);
+        BlockPos near = Crimes.bell(level, elder.blockPosition(), 64);
+        BlockPos bell = near == null ? elder.blockPosition() : Crimes.main(level, near);
+        Commission c = new Commission();
+        c.player = p.getUUID().toString();
+        c.size = size;
+        c.price = price(size);
+        c.paid = c.price;
+        c.elder = elder.getName().getString();
+        c.place = Standing.placeName(level, bell);
+        c.bx = bell.getX();
+        c.by = bell.getY();
+        c.bz = bell.getZ();
+        LifeState.data.commissions.put(c.player, c);
+        LifeState.save();
+        // the other sizes are off for now: one house order at a time (the screen may still show them)
+        for (MerchantOffer o : elder.getOffers()) {
+            if (isStake(o.getResult())) {
+                o.setToOutOfStock();
+            }
+        }
+        VillagesRebuilt.LOG.info("[villages_rebuilt] {} bought a {} house stake from {}", p.getName().getString(), size, c.elder);
+        p.sendSystemMessage(Msg.of("A " + size + " house, paid for. " + Msg.hint("Right-click the ground with the stake"
+                + " where you want it, here in " + c.place + "'s lands.")));
     }
 
     /** Paying the elder for a commission (sneak + emeralds). True when taken. */
@@ -4841,7 +4938,8 @@ final class Builds {
         String gift = tag.getString(STAKE + "_gift");
         Commission c = gift.isEmpty() ? LifeState.data.commissions.get(p.getUUID().toString()) : null;
         Houses.Reward reward = gift.isEmpty() ? null : Houses.useReward(gift);
-        boolean mine = tag.hasUUID(STAKE + "_owner") && tag.getUUID(STAKE + "_owner").equals(p.getUUID());
+        boolean mine = tag.hasUUID(STAKE + "_owner") && tag.getUUID(STAKE + "_owner").equals(p.getUUID())
+                || tag.getBoolean(STAKE + "_bought"); // bought from the elder: whoever's paid order it matches
         if (!mine || (gift.isEmpty() ? c == null || c.paid < c.price || c.house != null : reward == null)) {
             if (!quiet) {
                 p.displayClientMessage(Component.literal("This stake isn't yours to set.").withStyle(ChatFormatting.RED), true);

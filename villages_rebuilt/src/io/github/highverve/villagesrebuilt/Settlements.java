@@ -865,7 +865,24 @@ final class Settlements {
                 0.05f));
     }
 
-    private static final java.util.regex.Pattern CHARTER_TALK = java.util.regex.Pattern.compile(
+    /**
+     * The elder's trades: a charter, for whoever opens them while the village trusts them enough (charterStanding).
+     * Put back each time the trades are opened, so it follows the standing of the one looking.
+     */
+    static void offerCharter(ServerLevel level, net.minecraft.world.entity.npc.Villager elder, Player p) {
+        var offers = elder.getOffers();
+        offers.removeIf(o -> isCharter(o.getResult()));
+        BlockPos bell = Crimes.bell(level, elder.blockPosition(), 64);
+        if (!LifeSettings.get().charters || bell == null || !trusted(level, Crimes.main(level, bell), p)) {
+            return;
+        }
+        int price = Math.max(1, LifeSettings.get().charterPrice);
+        offers.add(new MerchantOffer(new ItemCost(Items.EMERALD, Math.min(64, price)),
+                price > 64 ? java.util.Optional.of(new ItemCost(Items.EMERALD, price - 64)) : java.util.Optional.empty(),
+                charter(), 0, 1, 10, 0.05f));
+    }
+
+    private static final java.util.regex.Pattern CHARTER_TALK =java.util.regex.Pattern.compile(
             "\\b(charter\\w*|found|founding|founded|settle|settlement|settlers|new village|own village|start a village"
                     + "|my own town|new town)\\b");
 

@@ -169,6 +169,14 @@ public final class VillagesRebuiltApi {
     }
 
     /** A guard assigns community service. Null, or: cannot, nothing_owed. */
+    /**
+     * "@Guard pay|service|jail": 1 pay, 2 community service, 3 jail, 0 if the words after the name aren't one of those.
+     * Village Voices passes these to the server (/villagesrebuilt fine) rather than to the model.
+     */
+    public static int fineWord(String afterName) {
+        return Fines.word(afterName);
+    }
+
     /** [JAIL] from a guard: the player serves their fine in a cell. Null, or: nothing_owed, no_cell. */
     public static String jailMe(Mob guard, ServerPlayer p) {
         return Jails.surrender(guard, p);

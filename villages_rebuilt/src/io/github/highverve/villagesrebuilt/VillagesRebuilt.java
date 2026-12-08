@@ -134,6 +134,8 @@ public final class VillagesRebuilt {
         bus.addListener(EventPriority.HIGHEST, false, PlayerInteractEvent.RightClickBlock.class, Recruits::onRightClickBlock);
         bus.addListener(EventPriority.NORMAL, false, net.neoforged.neoforge.event.entity.player.TradeWithVillagerEvent.class,
                 Treasury::onTrade);
+        bus.addListener(EventPriority.NORMAL, false, net.neoforged.neoforge.event.entity.player.TradeWithVillagerEvent.class,
+                Builds::onTrade);
         bus.addListener(EventPriority.HIGH, false, PlayerInteractEvent.RightClickItem.class, Palisades::onRightClickItem);
         bus.addListener(EventPriority.HIGH, false, PlayerInteractEvent.RightClickItem.class, Works::onRightClickItem);
         bus.addListener(EventPriority.HIGH, false, PlayerInteractEvent.RightClickItem.class, Works::onHammerAir);

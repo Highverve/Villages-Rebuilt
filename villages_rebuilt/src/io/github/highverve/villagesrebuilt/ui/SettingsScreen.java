@@ -183,7 +183,7 @@ public final class SettingsScreen extends Screen {
         t.section("Happenings");
         t.flag("requests", "Requests", "Villagers now and then need something, and pay a little for it.");
         t.flag("lostItems", "Lost Items", "Villagers now and then lose something outside the village, for you to find and bring back.");
-        t.flag("illness", "Illness", "Villagers sometimes fall ill; curing them earns regard.");
+        t.flag("illness", "Illness", "Villagers sometimes fall ill; curing them earns regard. Needs Village Voices (the cleric's remedy is asked for).");
         t.flag("threats", "Threats", "Deaths and monsters near villages are tracked: deaths slow work and newcomers, and the elder may ask you to clear a threat.");
         t.flag("rumors", "Rumors", "Banishments and killings become rumors other towns have heard.");
         t.flag("expeditions", "Expeditions", "Villages send out expeditions once they're big enough.");
@@ -251,8 +251,14 @@ public final class SettingsScreen extends Screen {
         t.section("Jail & Banishment");
         t.flag("jails", "Jails", "Villages put up cells; a guard or golem blow that would nearly kill you jails you instead.");
         t.flag("banishment", "Banishment", "Unpaid fines, or a village that dislikes you enough on average, get you banished for a while.");
-        t.num("captureChance", "Monster Capture", 0, 100, 1, intPercent, "Chance a guard takes a beaten monster (a tenth of its health left) prisoner.");
-        t.num("zombieCaptureChance", "Zombie Villagers", 0, 100, 1, intPercent, "Chance a guard or golem takes a beaten zombie villager prisoner, for the village's {cleric} to cure.");
+        t.num("strangerCaptureChance", "Monsters: Stranger", 0, 100, 1, intPercent, "Chance a stranger takes a beaten monster (a tenth of its health left) prisoner, when the village has a free cell.");
+        t.num("captureChance", "Monsters: Resident", 0, 100, 1, intPercent, "Chance a resident, or a guard with no title, takes a beaten monster prisoner.");
+        t.num("titleCaptureChance", "Monsters: Marshal", 0, 100, 1, intPercent, "Chance a Marshal or Wallwarden (player or guard) takes a beaten monster prisoner.");
+        t.num("advisorCaptureChance", "Monsters: Advisor", 0, 100, 1, intPercent, "Chance an Advisor or the Elder (player or guard) takes a beaten monster prisoner.");
+        t.num("strangerZombieCaptureChance", "Zombie Villagers: Stranger", 0, 100, 1, intPercent, "Chance a stranger takes a beaten zombie villager prisoner, for the village's {cleric} to cure.");
+        t.num("zombieCaptureChance", "Zombie Villagers: Resident", 0, 100, 1, intPercent, "Chance a resident, a guard with no title or a golem takes a beaten zombie villager prisoner.");
+        t.num("titleZombieCaptureChance", "Zombie Villagers: Marshal", 0, 100, 1, intPercent, "Chance a Marshal or Wallwarden (player or guard) takes a beaten zombie villager prisoner.");
+        t.num("advisorZombieCaptureChance", "Zombie Villagers: Advisor", 0, 100, 1, intPercent, "Chance an Advisor or the Elder (player or guard) takes a beaten zombie villager prisoner.");
         t.num("banishRegard", "Banished Below", -100, 0, 1, plain, "The average regard that gets you banished.");
         t.adv();
         t.num("banishRadius", "Banished To", 16, 256, 8, blocks, "How far from the bell guards push a banished player (no damage). A village with a palisade pushes them past it instead, if that's farther.");

@@ -11,12 +11,14 @@ import net.minecraft.commands.arguments.UuidArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.ServerChatEvent;
 
 /**
  * Answers typed in chat, read on the server so they work without Village Voices and on dedicated servers:
- * "@vote yes" at a village vote, "@jail pay" in a cell, and the Elder's "@Name yes" to a villager asking for a vote.
+ * "@vote yes" at a village vote, "@jail pay" in a cell, the Elder's "@Name yes" to a villager asking for a vote, and
+ * "@Guard pay" (or "service", or "jail") to settle a fine.
  * Plain words only (aye, nay, pay, serve...). Village Voices reads them itself in singleplayer, with the model's help
  * for anything less plain; on a server it reads them on the player's computer and sends the verdict with the
  * /villagesrebuilt command below.
@@ -72,6 +74,15 @@ final class ChatAnswers {
             e.setCanceled(true);
             tell(p, Jails.answer(p, jailWords(msg.substring(5))), ChatFormatting.GRAY);
         } else if (low.startsWith("@")) {
+            Mob guard = Fines.guardNamed(p, low);
+            if (guard != null) {
+                int choice = Fines.word(low.substring(1 + Fines.nameLength(guard, low)));
+                if (choice != 0) {
+                    e.setCanceled(true);
+                    tell(p, Fines.choose(p, guard, choice), ChatFormatting.GOLD);
+                    return;
+                }
+            }
             for (UUID mob : Votes.askingOf(p.getUUID())) {
                 Entity m = p.serverLevel().getEntity(mob);
                 String name = m == null ? "" : m.getName().getString().toLowerCase(Locale.ROOT);
@@ -108,6 +119,17 @@ final class ChatAnswers {
                             tell(p, Jails.answer(p, verdict(c)), ChatFormatting.GRAY);
                             return 1;
                         })))
+                .then(Commands.literal("fine")
+                        .then(Commands.argument("guard", UuidArgument.uuid())
+                                .then(Commands.argument("choice", IntegerArgumentType.integer(1, 3)).executes(c -> {
+                                    ServerPlayer p = c.getSource().getPlayerOrException();
+                                    if (p.serverLevel().getEntity(UuidArgument.getUuid(c, "guard")) instanceof Mob g
+                                            && GuardCompat.isGuard(g) && g.distanceToSqr(p) < 32 * 32) {
+                                        tell(p, Fines.choose(p, g, IntegerArgumentType.getInteger(c, "choice")),
+                                                ChatFormatting.GOLD);
+                                    }
+                                    return 1;
+                                }))))
                 .then(Commands.literal("answer")
                         .then(Commands.argument("mob", UuidArgument.uuid())
                                 .then(Commands.argument("verdict", IntegerArgumentType.integer(-1, 1)).executes(c -> {

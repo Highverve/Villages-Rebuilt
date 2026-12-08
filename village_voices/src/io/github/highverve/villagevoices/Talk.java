@@ -247,6 +247,13 @@ final class Talk {
             said = "Hello.";
         }
         remember(msg);
+        if (VillageVoices.VR && Life.isGuard(target)) {
+            int fine = VillagesRebuiltApi.fineWord(said);
+            if (fine > 0) { // "@Guard pay|service|jail": settled by the village, not the model
+                mc.player.connection.sendCommand("villagesrebuilt fine " + target.getUUID() + " " + fine);
+                return;
+            }
+        }
         if (Life.isGuard(target) && JAIL_ASK.matcher(said.toLowerCase(Locale.ROOT)).find() && askJail(target, p, said)) {
             return; // a guard asked to take them to jail, and did
         }
