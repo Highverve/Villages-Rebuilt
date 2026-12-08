@@ -131,13 +131,39 @@ When **Start Command** is blank and LM Studio's command-line tool is installed, 
 - The **API Key** is kept as plain text in `config/village_voices/settings.json`.
 - Villagers' memories are kept in your world save (singleplayer) or in `config/village_voices/servers/` (multiplayer).
 
-### Recommended companions
+## Recommended Mods
 
-None of these are required, but Villages: Rebuilt plays best with them:
+None of these are required. Villages: Rebuilt works with any of them installed, and plays best with them.
+
+### More villages
+
+Villages: Rebuilt runs every village the world marks as one (the standard village structure tag), so mods that add villages bring their towns to life too.
+
+- **ChoiceTheorem's Overhauled Village** for bigger, more varied villages in every biome.
+- **Towns and Towers** for more village styles; its building styles are recognised when the village grows.
+- **Oh The Biomes We've Gone** and **Biomes O' Plenty**, whose biome villages and building styles are recognised too.
+- **More Villagers** for more professions, so villages have more trades and jobs to fill.
+
+### The world around the village
+
+- **RoadWeaver** for roads between villages. Palisades leave a gateway where a road runs through, and never stand on one.
+- **[Waystones](https://modrinth.com/mod/waystones)** names a village after the waystone that stands in it.
+- **Terrain Slabs** for smoother ground. Palisades and village builds clear its slabs out of the way.
+- **Respawning Animals** for wildlife that comes and goes. The village's own livestock never wander off.
+
+### Days, nights and danger
 
 - **Better Days** for longer days, so villagers have time to work, build, gather and hold their events. Twice as long is a good fit: set `daySpeed = 0.5` in `config/betterdays-common.toml`. Longer nights are optional (`nightSpeed = 0.5` doubles them, `0.6667` makes them half again as long).
+- **GUI Clock** for the time of day on screen, handy when villages keep a schedule (work, midday meals, events at the bell, curfews).
 - **Enhanced Celestials 2** (Core and Default Lunar Events), plus add-ons like **Horde Moon 2**, **Spider Moon 2** and **Ender Moon 2**, for lunar events that bring harder nights, giving the guards, militia and night watch something to face.
 - **Improved Mobs**, so monsters pick up and use weapons and armor, making raids on the village more dangerous.
+- **Illager Invasion** for more kinds of illagers, so raids test the village's defenses.
+
+### On screen
+
+- **[Jade](https://modrinth.com/mod/jade)** shows your regard with a villager or guard, and a village's name, population and your standing when you look at its bell.
+- **Traveler's Titles** shows a village's name as you enter it, the way it shows biomes.
+- **Villager Names**, if you prefer its names: Villages: Rebuilt names villagers itself unless it's installed.
 
 ## Conflicts
 
