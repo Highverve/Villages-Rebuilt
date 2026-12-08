@@ -27,7 +27,7 @@ final class LifeState {
         java.util.Set<String> placedBlocks = new java.util.HashSet<>();
         /** Big news (banishments, killings) that other towns have heard about. */
         java.util.List<Rumors.Rumor> rumors = new java.util.ArrayList<>();
-        /** Where each player lives (a bed in a village), by player UUID. */
+        /** Where each player lives (a bed in a house they own), by player UUID. */
         java.util.Map<String, Homes.Home> homes = new java.util.HashMap<>();
         /** Festivals, weddings and funerals, coming up or just held. */
         java.util.List<Events.VEvent> events = new java.util.ArrayList<>();

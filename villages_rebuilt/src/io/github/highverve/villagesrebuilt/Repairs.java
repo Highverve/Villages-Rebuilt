@@ -100,10 +100,16 @@ final class Repairs {
     }
 
     private static final class Watch {
+        /** culprit: the arsonist's UUID, or null for a fire no one's to blame for. */
         String dim, culprit;
         Map<BlockPos, BlockState> states = new HashMap<>();
         long until;
+        /** Where the fire was (the middle of what's watched). */
+        BlockPos at;
     }
+
+    /** Chunks a fire was seen in that aren't any village's (chunk key to game time), so a forest fire costs little. */
+    private static final Map<Long, Long> NOT_VILLAGE = new HashMap<>();
 
     private static final List<Watch> FIRES = new ArrayList<>();
 
@@ -114,6 +120,7 @@ final class Repairs {
         WORK.clear();
         TIDY.clear();
         FIRES.clear();
+        NOT_VILLAGE.clear();
     }
 
     private static List<Rep> all() {
@@ -350,15 +357,55 @@ final class Repairs {
         record(level, BlockPos.containing(e.getEventPosition()), e.getContext().affectedState(), null);
     }
 
-    /** Arson: remember what could burn nearby, and queue whatever the fire takes (on the arsonist's bill). */
+    /**
+     * Any fire in a village (lightning, lava, a spreading blaze, a creative player's, one nobody saw lit): what could
+     * burn round it is watched, and whatever it takes goes on the repair list, no one billed. A fire already watched
+     * just keeps its watch going longer.
+     */
+    static void onNeighbor(BlockEvent.NeighborNotifyEvent e) {
+        if (!e.getState().is(BlockTags.FIRE) || !(e.getLevel() instanceof ServerLevel level)) {
+            return;
+        }
+        BlockPos pos = e.getPos();
+        String dim = level.dimension().location().toString();
+        long now = level.getGameTime();
+        for (Watch w : FIRES) {
+            if (w.dim.equals(dim) && w.at != null && Math.abs(pos.getX() - w.at.getX()) <= 5
+                    && Math.abs(pos.getZ() - w.at.getZ()) <= 5 && Math.abs(pos.getY() - w.at.getY()) <= 3) {
+                w.until = Math.max(w.until, now + 3600);
+                Fires.seen(level, pos);
+                return;
+            }
+        }
+        long ck = net.minecraft.world.level.ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4);
+        Long seen = NOT_VILLAGE.get(ck);
+        if (seen != null && now - seen < 1200) {
+            return;
+        }
+        if (!inVillage(level, pos)) {
+            if (NOT_VILLAGE.size() > 4096) {
+                NOT_VILLAGE.clear();
+            }
+            NOT_VILLAGE.put(ck, now);
+            return;
+        }
+        Fires.seen(level, pos); // the villagers notice it
+        watchFire(level, pos, null);
+    }
+
+    /**
+     * A fire: remember what could burn nearby, and queue whatever it takes (on the arsonist's bill, when there's one
+     * to blame).
+     */
     static void watchFire(ServerLevel level, BlockPos at, Player culprit) {
         if (!LifeSettings.get().repairs) {
             return;
         }
         Watch w = new Watch();
         w.dim = level.dimension().location().toString();
-        w.culprit = culprit.getUUID().toString();
+        w.culprit = culprit == null ? null : culprit.getUUID().toString();
         w.until = level.getGameTime() + 3600;
+        w.at = at.immutable();
         for (BlockPos q : BlockPos.betweenClosed(at.offset(-8, -3, -8), at.offset(8, 6, 8))) {
             BlockState s = level.getBlockState(q);
             if (worthMending(s) && s.isFlammable(level, q, Direction.UP)) {
@@ -384,7 +431,7 @@ final class Repairs {
                 it.remove();
                 continue;
             }
-            Player culprit = srv.getPlayerList().getPlayer(UUID.fromString(w.culprit));
+            Player culprit = w.culprit == null ? null : srv.getPlayerList().getPlayer(UUID.fromString(w.culprit));
             var en = w.states.entrySet().iterator();
             while (en.hasNext()) {
                 var x = en.next();

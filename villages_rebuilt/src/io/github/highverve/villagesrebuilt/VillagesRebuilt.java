@@ -65,6 +65,8 @@ public final class VillagesRebuilt {
         bus.addListener(EventPriority.NORMAL, false, net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post.class,
                 Livestock::onHurt);
         bus.addListener(EventPriority.NORMAL, false, LivingDeathEvent.class, Livestock::onDeath);
+        bus.addListener(EventPriority.LOWEST, false, net.neoforged.neoforge.event.entity.living.MobDespawnEvent.class,
+                Livestock::onDespawn);
         bus.addListener(EventPriority.LOW, false, net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Pre.class,
                 Jails::onDamage);
         bus.addListener(EventPriority.LOWEST, false, net.neoforged.neoforge.event.level.BlockEvent.BreakEvent.class,
@@ -157,6 +159,8 @@ public final class VillagesRebuilt {
                 Repairs::onExplode);
         bus.addListener(EventPriority.NORMAL, false, net.neoforged.neoforge.event.VanillaGameEvent.class,
                 Repairs::onGameEvent);
+        bus.addListener(EventPriority.NORMAL, false, net.neoforged.neoforge.event.level.BlockEvent.NeighborNotifyEvent.class,
+                Repairs::onNeighbor);
         bus.addListener(EventPriority.NORMAL, false,
                 net.neoforged.neoforge.event.entity.player.PlayerContainerEvent.Open.class, Theft::onOpen);
         bus.addListener(EventPriority.LOW, false,
@@ -212,6 +216,7 @@ public final class VillagesRebuilt {
             Appearance.clear();
             Social.clear();
             Repairs.clear();
+            Fires.clear();
             Builds.clear();
             VillageTitles.clear();
             Stuck.clear();
@@ -265,6 +270,7 @@ public final class VillagesRebuilt {
             timed("Lost.tick", () -> Lost.tick(e.getServer()));
             timed("Lost.notice", () -> Lost.notice(e.getServer()));
             timed("Repairs.tick", () -> Repairs.tick(e.getServer()));
+            timed("Fires.tick", () -> Fires.tick(e.getServer()));
             timed("Builds.tick", () -> Builds.tick(e.getServer()));
             timed("Builds.hold", () -> Builds.hold(e.getServer()));
             timed("Crowd.tick", () -> Crowd.tick(e.getServer()));

@@ -497,7 +497,7 @@ final class Threats {
             int lo = Math.max(1, (int) Math.ceil(k.most * 0.7));
             task.need = Math.min(task.need, lo + new java.util.Random().nextInt(k.most - lo + 1));
         }
-        task.reward = Math.max(3, Math.min(7, 3 + (k.deaths - 2)));
+        task.reward = Math.max(1, Math.min(5, 1 + (k.deaths - 2)));
         task.day = day;
         t.task = task;
         String elder = Elder.elderName(level, bell);

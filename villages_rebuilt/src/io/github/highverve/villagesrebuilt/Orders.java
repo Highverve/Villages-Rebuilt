@@ -486,7 +486,7 @@ final class Orders {
                 }
                 o.lostSince = -1;
                 if (!LifeState.night(level)) {
-                    Regard.adjust(mob, p, 8);
+                    Regard.adjust(mob, p, 5);
                     goHome(mob, o, "escort_done", "", p);
                     return;
                 }

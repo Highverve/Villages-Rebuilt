@@ -150,7 +150,7 @@ final class Requests {
         if (reward > 0) {
             Gifts.drop(mob, new ItemStack(Items.EMERALD, reward), p);
         }
-        Regard.adjust(mob, p, onTime ? 8 : 4);
+        Regard.adjust(mob, p, onTime ? 6 : 4);
         mob.playSound(SoundEvents.VILLAGER_YES, 1f, 1f);
         if (mob.level() instanceof net.minecraft.server.level.ServerLevel sl) {
             sl.sendParticles(net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER, mob.getX(), mob.getEyeY() + 0.3,

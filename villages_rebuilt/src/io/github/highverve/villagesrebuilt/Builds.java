@@ -3858,7 +3858,7 @@ final class Builds {
             int px = (int) Math.round(x + side * ux * t - uz * o), pz = (int) Math.round(z + side * uz * t + ux * o);
             if (level.hasChunkAt(new BlockPos(px, 0, pz))) {
                 BlockPos g = groundAt(level, px, pz, false);
-                if (isRoad(level, g) || worldStreet(level, g)) {
+                if (isRoad(level, g) || worldStreet(level, g) || RoadWeaverRoads.at(level, g)) {
                     return true;
                 }
             }
@@ -4096,7 +4096,8 @@ final class Builds {
         BlockPos p = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z)).below();
         for (int i = 0; i < 48 && p.getY() > level.getMinBuildHeight(); i++) {
             BlockState s = level.getBlockState(p);
-            if (!s.getFluidState().isEmpty() || wallSolid(level, p) && !s.is(Blocks.CACTUS) && !s.is(Blocks.BAMBOO)) {
+            if (!s.getFluidState().isEmpty()
+                    || wallSolid(level, p) && !s.is(Blocks.CACTUS) && !s.is(Blocks.BAMBOO) && !Palisades.terrainSlab(s)) {
                 break;
             }
             p = p.below();
@@ -4109,8 +4110,9 @@ final class Builds {
      * structure's blocks, nor what a player or the crews put there).
      */
     private static boolean wallBase(ServerLevel level, BlockPos bell, BlockPos g, BlockState s) {
-        if (s.hasBlockEntity() || isRoad(level, g) || Repairs.byPlayer(level, g) || Works.placedAt(level, Crimes.main(level, bell), g)) {
-            return false; // (a street: a gateway goes there, or it's left open)
+        if (s.hasBlockEntity() || isRoad(level, g) || RoadWeaverRoads.at(level, g) || Repairs.byPlayer(level, g)
+                || Works.placedAt(level, Crimes.main(level, bell), g)) {
+            return false; // (a street, or one of RoadWeaver's roads: a gateway goes there, or it's left open)
         }
         return natural(s) || s.is(BlockTags.OVERWORLD_CARVER_REPLACEABLES) || wallSolid(level, g) && wild(level, g, s);
     }
@@ -4516,6 +4518,10 @@ final class Builds {
             }
             // twice as many villagers as beds: the village builds as a commission would (steeper ground, pond edges)
             boolean crowded = !founded && folk >= 2 * Math.max(1, beds);
+            // a palisade round it (raised or going up): new houses go inside it, and only look that far out
+            Settlements.Settlement walled = Settlements.wall(level, bell);
+            boolean walls = walled != null && walled.wallR > 0;
+            int reach = walls ? Math.max(20, Math.min(58, wallLimit(walled) - 4)) : 58;
             boolean placed = false;
             Map<String, Integer> whyNot = new java.util.TreeMap<>();
             for (String id : designs) {
@@ -4524,10 +4530,14 @@ final class Builds {
                 continue;
             }
             for (int tries = 0; tries < (founded ? 150 : 40); tries++) {
-                double a = RNG.nextDouble() * Math.PI * 2, dist = founded ? 10 + RNG.nextInt(30) : 18 + RNG.nextInt(40);
+                double a = RNG.nextDouble() * Math.PI * 2, dist = founded ? 10 + RNG.nextInt(30) : 18 + RNG.nextInt(reach - 18);
                 int cx = bell.getX() + (int) (Math.cos(a) * dist), cz = bell.getZ() + (int) (Math.sin(a) * dist);
                 int r = pickRot(t, bell.getX() - cx, bell.getZ() - cz);
                 int ox = cx - w(t, r) / 2, oz = cz - d(t, r) / 2;
+                if (walls && !inWallBox(walled, bell, ox, oz, w(t, r), d(t, r), 3)) {
+                    whyNot.merge("outside the palisade", 1, Integer::sum);
+                    continue;
+                }
                 Site s = site(level, t, r, ox, oz, !founded && !crowded);
                 String no = s.why() != null ? s.why() : !founded && !nearVillage(level, t, r, ox, s.oy(), oz) ? "away from the village" : null;
                 if (no != null) {
@@ -4556,8 +4566,17 @@ final class Builds {
             if (!placed) {
                 VillagesRebuilt.LOG.info("[villages_rebuilt] {} ({} villagers, {} beds{}) found no spot for a new house ({}); tried: {}",
                         Standing.placeName(level, bell), folk, beds, crowded ? ", crowded" : "", String.join(" or ", designs), whyNot);
+                if (walls && wish == null) {
+                    outgrow(level, bell, walled); // no room left inside the palisade: it walls in more land (a lobe)
+                }
             }
         }
+    }
+
+    /** A building's whole footprint (every corner) inside the palisade by at least margin blocks. */
+    static boolean inWallBox(Settlements.Settlement st, BlockPos bell, int ox, int oz, int w, int d, double margin) {
+        return inWall(st, bell, ox, oz, margin) && inWall(st, bell, ox + w - 1, oz, margin)
+                && inWall(st, bell, ox, oz + d - 1, margin) && inWall(st, bell, ox + w - 1, oz + d - 1, margin);
     }
 
     /** Part of a new house (so the village mends it too). */
@@ -4659,6 +4678,9 @@ final class Builds {
         BlockPos bell = Crimes.bell(level, mob.blockPosition(), 64);
         if (bell == null) {
             bell = mob.blockPosition();
+        }
+        if (c == null && Crimes.villageRegard(level, bell, p) < LifeSettings.get().houseStanding) {
+            return "low_standing"; // a new order; changing one already placed is fine
         }
         int paid = c == null ? 0 : c.paid;
         c = new Commission();
@@ -5211,7 +5233,10 @@ final class Builds {
         if (LifeSettings.get().commissions && Elder.elderOf(mob) != null) {
             String n = p.getName().getString();
             Commission c = LifeState.data.commissions.get(p.getUUID().toString());
-            if (c == null || c.house != null) {
+            if (c == null && bell != null && Crimes.villageRegard(level, bell, p) < LifeSettings.get().houseStanding) {
+                out.add("As elder, you take orders for new houses built by the village, but only from folk the village"
+                        + " knows and trusts, and " + n + " isn't there yet: they'd need a better standing here first.");
+            } else if (c == null || c.house != null) {
                 LifeSettings s = LifeSettings.get();
                 out.add("As elder, you take commissions for new houses built by the village: a small house for "
                         + s.priceSmall + " emeralds, a medium one for " + s.priceMedium + ", a large one for " + s.priceLarge

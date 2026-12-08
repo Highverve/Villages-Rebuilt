@@ -205,8 +205,7 @@ final class Gifts {
         store(mob, gift, use);
         showGifts(mob);
         mob.playSound(SoundEvents.VILLAGER_YES, 1f, 1f);
-        int value = 1 + gift.getRarity().ordinal() * 2 + (use.equals("kept") ? 0 : 2);
-        gain(mob, p, value);
+        gain(mob, p, 1);
         if (!Purchases.received(mob, p, gift, worth)) {
             VillagesRebuiltApi.fire(mob, p, "gift_" + (use.equals("held") ? "hold" : use.equals("worn") ? "wear" : "keep"),
                     (gift.getCount() > 1 ? gift.getCount() + " " : "") + name);
@@ -218,7 +217,7 @@ final class Gifts {
         VillagesRebuiltApi.fire(mob, p, "gift_child", name);
     }
 
-    /** Regard from gifts, at most 15 a day per villager. */
+    /** Regard from gifts: +1 each, for the first few a day per villager (giftRegardPerDay). */
     private static void gain(Mob mob, Player p, int amount) {
         long day = mob.level().getDayTime() / 24000L;
         CompoundTag root = mob.getPersistentData();
@@ -227,7 +226,7 @@ final class Gifts {
             t.putLong("day", day);
             t.putInt("n", 0);
         }
-        int add = Math.min(amount, Math.max(0, 15 - t.getInt("n")));
+        int add = Math.min(amount, Math.max(0, LifeSettings.get().giftRegardPerDay - t.getInt("n")));
         t.putInt("n", t.getInt("n") + add);
         root.put(GAIN, t);
         Regard.adjust(mob, p, add);

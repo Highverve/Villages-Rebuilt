@@ -30,7 +30,7 @@ Every village keeps a ledger that can be accessed by right-clicking the bell.
 
 <img width="1560" height="160" alt="tools-banner" src="https://github.com/user-attachments/assets/7a6620e4-8b4b-44c9-808c-e3cccff90870" />
   
-- **Politics.** Start as a Stranger, become a Resident, rise to be the Advisor, or oust the Elder and take over.
+- **Politics.** Start as a Stranger, become a Resident by owning a house, rise to be the Advisor, or oust the Elder and take over.
   - **Laws:** the Elder sets the trade tax, fines, the work curfew and where guards keep watch at night.
   - **Tribute:** anyone can donate to the treasury, and the Elder can draw from it.
   - **Roles:** titles (Treasurer, Planner, Steward, Wallwarden, Waymaster, Marshal) let players run parts of the village.

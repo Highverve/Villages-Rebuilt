@@ -9,7 +9,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerProfession;
 
-/** Clerics hear confessions: once a day, the village thinks a little better of the penitent. */
+/** Clerics hear confessions: once a day, the cleric thinks a little better of the penitent. */
 final class Clerics {
     private static final String KEY = "villages_rebuilt:confessions";
 
@@ -35,16 +35,11 @@ final class Clerics {
         t.putLong(k, day);
         root.put(KEY, t);
         int gain = LifeSettings.get().confessionRegard;
-        int n = 0;
-        for (Mob m : level.getEntitiesOfClass(Mob.class, cleric.getBoundingBox().inflate(64),
-                m -> m.isAlive() && (m instanceof Villager || GuardCompat.isGuard(m)))) {
-            Regard.adjust(m, p, gain);
-            n++;
-        }
+        Regard.adjust(cleric, p, gain);
         level.sendParticles(ParticleTypes.END_ROD, p.getX(), p.getY() + 2.2, p.getZ(), 12, 0.3, 0.2, 0.3, 0.02);
         level.playSound(null, p.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, p.getSoundSource(), 1f, 1.2f);
-        VillagesRebuilt.LOG.info("[villages_rebuilt] {} confessed to {}: +{} regard with {} villagers", p.getName().getString(),
-                cleric.getName().getString(), gain, n);
+        VillagesRebuilt.LOG.info("[villages_rebuilt] {} confessed to {}: +{} regard", p.getName().getString(),
+                cleric.getName().getString(), gain);
         return null;
     }
 }

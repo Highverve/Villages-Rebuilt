@@ -660,7 +660,7 @@ final class Crimes {
         for (Mob m : level.getEntitiesOfClass(Mob.class, new net.minecraft.world.phys.AABB(bell).inflate(48),
                 m -> m.isAlive() && (m instanceof Villager || GuardCompat.isGuard(m)))) {
             Regard.grudge(m, p.getUUID(), false);
-            Regard.adjust(m, p, 2);
+            Regard.adjust(m, p, 1);
         }
         VillagesRebuilt.LOG.info("[villages_rebuilt] {} paid their fine{}", p.getName().getString(),
                 wasBanished ? "; banishment lifted" : "");

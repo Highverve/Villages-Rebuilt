@@ -56,7 +56,7 @@ final class Arson {
         for (Mob m : level.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(24, 8, 24),
                 m -> m.isAlive() && !m.isSleeping() && (m instanceof Villager || GuardCompat.isGuard(m))
                         && m.hasLineOfSight(p))) {
-            Regard.adjust(m, p, -8);
+            Regard.adjust(m, p, -15);
             if (GuardCompat.isGuard(m) && (guard == null || m.distanceToSqr(p) < guard.distanceToSqr(p))) {
                 guard = m;
             }

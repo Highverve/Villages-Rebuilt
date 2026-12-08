@@ -135,12 +135,13 @@ public final class SettingsScreen extends Screen {
         t.flag("bonds", "Friends & Partners", "Villagers have friends, rivals and partners of their own.");
         t.flag("socialLife", "Social Life", "Welcome backs, sheltering from rain, the midday meal, villagers trading, friends visiting your home.");
         t.flag("appearance", "Notice Looks", "Villagers notice how you look (on fire, badly hurt, fine armor) and dislike a weapon drawn while you talk.");
-        t.flag("homes", "Homes", "Sleeping in a bed in a village makes it your home; neighbours warm to you a little each morning there.");
+        t.flag("homes", "Homes", "A house you own in a village (bought, or built from a stake) is your home: you're a resident there.");
         t.flag("titles", "Titles", "Your standing in a village as a title, shown on the bell in Jade and known to villagers.");
-        t.flag("confessions", "Confessions", "{cleric}s hear confessions: once a day, villagers within 64 blocks like you a little more.");
+        t.flag("confessions", "Confessions", "{cleric}s hear confessions: once a day, the cleric likes you a little more.");
         t.adv();
-        t.num("confessionRegard", "Confession Regard", 0, 20, 1, plain, "Regard a confession earns with each villager nearby.");
+        t.num("confessionRegard", "Confession Regard", 0, 20, 1, plain, "Regard a confession earns with the cleric who hears it.");
         t.num("talkRegardPerDay", "Talk Regard a Day", 0, 20, 1, plain, "Most regard pleasant conversation earns with one villager in a day (+1 per pleasant message).");
+        t.num("giftRegardPerDay", "Gifts a Day", 0, 20, 1, plain, "Gifts to one villager in a day that win regard: +1 each.");
         t.num("titleRegard", "Title Regard", 0, 30, 1, plain, "Regard a title given (or taken) is worth with its holder.");
         t.num("titleRegardKin", "...With Kin", 0, 10, 1, plain, "And with the holder's family and friends.");
 
@@ -372,8 +373,7 @@ public final class SettingsScreen extends Screen {
         t.num("treasuryMarketPerVillager", "Market Day", 0, 10, 1, v -> (int) v + " a villager", "Emeralds per villager when the Market Day trader comes...");
         t.num("treasuryMarketBase", "...Plus", 0, 50, 1, emeralds, "...and this much on top, whatever the village's size.");
         t.num("treasuryMigrationFee", "Newcomer Fee", 0, 50, 1, emeralds, "Emeralds from each newcomer who settles.");
-        t.num("donationCap", "Donations a Day", 0, 64, 1, emeralds, "Emeralds a day that win regard (more are still welcome).");
-        t.num("donationPerRegard", "Per Regard", 1, 20, 1, emeralds, "Emeralds donated per point of regard.");
+        t.num("donationRegardTimes", "Donations a Day", 0, 10, 1, plain, "Donations a day that win regard: +1 each with the Elder, Advisor and titled villagers.");
 
         t.section("Houses");
         t.flag("commissions", "Commissions", "The elder takes commissions: the village builds you a house, for emeralds up front.");
@@ -391,6 +391,7 @@ public final class SettingsScreen extends Screen {
 
         t.section("Charters & Ranks");
         t.flag("charters", "Village Charters", "Found a village of your own: elders sell a charter once you're well thought of.");
+        t.num("houseStanding", "Houses At", -100, 100, 1, v -> (int) v + " standing", "The standing an elder wants before selling you a house or taking your order for one.");
         t.num("charterStanding", "Charters At", 0, 100, 1, v -> (int) v + " standing", "The standing an elder wants before selling you a charter.");
         t.num("charterPrice", "Charter Price", 1, 256, 1, emeralds, "What a charter costs.");
         t.adv();

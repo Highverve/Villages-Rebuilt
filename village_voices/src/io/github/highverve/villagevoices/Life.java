@@ -113,19 +113,23 @@ final class Life {
                 : night && s.regard() < 50 && !guard ? " (not now: it's getting dark and you want to be home)" : "";
         sb.append("Things you can do for ").append(you).append(". Only when you agree to do one right now, put its tag")
                 .append(" at the very end of your reply:\n");
-        sb.append("[FOLLOW] go along with them wherever they walk").append(follow).append("\n");
+        if (follow.isEmpty()) {
+            sb.append("[FOLLOW] go along with them wherever they walk (\"follow me\", \"come with me\", \"walk with me\")\n");
+        } else {
+            // left off the list entirely: small models tag what's listed, whatever the note beside it says
+            sb.append("If they ask you to come along with them, say no").append(follow).append("\n");
+        }
         sb.append("[STAY] stay right where you are and wait\n");
         sb.append("[GO_HOME] head back home\n");
-        sb.append("[STOP] stop following or waiting and go back to your day\n");
-        if (!guard && !p.child) {
+        sb.append("[STOP] stop following or waiting and go back to your day (when they say you can go, or needn't wait)\n");
+        if (!guard && !p.child && s.regard() + bonus < -20) {
+            sb.append("You won't guide them anywhere or introduce them to anyone: you don't trust them.\n");
+        } else if (!guard && !p.child) {
             int price = guidePrice(s.regard(), idle);
-            sb.append("[GUIDE:place] lead them to one of the places under \"Places you know of\" (use its name).")
-                    .append(" Only once they've asked you to take them or said yes to your offer: if you're just")
-                    .append(" offering (\"I could show you\"), ask and wait for their answer, with no tag yet");
-            if (s.regard() + bonus < -20) {
-                sb.append(" (you won't: you don't trust them)");
-            }
-            sb.append("\n");
+            sb.append("[GUIDE:place] walk ahead and lead them to one of the places under \"Places you know of\" (use its")
+                    .append(" name). Only once they've asked you to take them there or said yes to your offer: if you're")
+                    .append(" just offering (\"I could show you\"), ask and wait for their answer, with no tag yet.")
+                    .append(" \"Follow me\" or \"come with me\" is [FOLLOW], never [GUIDE]\n");
             if (price > 0) {
                 sb.append("[PRICE:n] together with [GUIDE:place] to ask n emeralds; you'd ask about ").append(price);
                 if (s.regard() >= 0) {
@@ -155,9 +159,9 @@ final class Life {
                     .append(" you the emeralds first, then you give it to them\n");
         }
         if (s.status().contains("enough to lend them")) {
-            sb.append("[LEND:n] lend them n emeralds, only if they ask for a loan\n");
+            sb.append("[LEND:n] lend them n emeralds, only if they ask to borrow money. Never for anything else\n");
         }
-        if (!p.child && !guard) {
+        if (!p.child && !guard && s.regard() + bonus >= -20) {
             sb.append("[INTRODUCE:name] take them to meet one of your neighbors (by name, from the Neighbors list)")
                     .append(" and introduce them\n");
         }
@@ -169,29 +173,31 @@ final class Life {
         if (p.mob instanceof net.minecraft.world.entity.npc.Villager vv && !p.child
                 && vv.getVillagerData().getProfession() == net.minecraft.world.entity.npc.VillagerProfession.CLERIC) {
             sb.append("As the cleric, you hear confessions. [CONFESS] grant them absolution, only when they sincerely")
-                    .append(" confess their wrongs or sins to you and ask forgiveness (the village will think a little")
-                    .append(" better of them)\n");
+                    .append(" confess their wrongs or sins to you and ask forgiveness (you'll think a little better of")
+                    .append(" them)\n");
         }
         if (p.child) {
             sb.append("You love games, riddles and jokes. Now and then ask ").append(you).append(" a riddle or tell a")
                     .append(" silly joke. If you asked a riddle and their answer is right, cheer and add [CORRECT]\n");
             sb.append("[HIDE_AND_SEEK] play hide and seek: you hide, they count to ten and come looking. Only once they")
-                    .append(" agree to play or ask you to; if you're suggesting it, ask first and wait for their answer\n");
+                    .append(" agree to play or ask you to (agreeing without the tag plays nothing); if you're suggesting")
+                    .append(" it, ask first and wait for their answer\n");
         }
         if (s.status().contains("You can give " + you + " a remedy")) {
-            sb.append("[REMEDY] give them a remedy to take to the sick villager, if they offer to help\n");
+            sb.append("[REMEDY] give them a remedy to take to the sick villager, right away if they offer to help\n");
         }
         if (guard && s.status().contains("You're questioning")) {
             sb.append("Once you've heard their side and made up your mind, end with [VERDICT:dismiss] (you believe")
                     .append(" them, or it was a misunderstanding), [VERDICT:warning], or [VERDICT:fine:n] (n emeralds,")
-                    .append(" 1-3). Until then, keep asking; say your decision out loud when you give it\n");
+                    .append(" 1-3). Once they've given their side, decide; say your decision out loud when you give it\n");
         }
         if (s.status().contains("[BUY_HOUSE")) {
             sb.append("[BUY_HOUSE:small|medium|large] sell them an empty house, once they agree on it and the price\n");
         }
         if (s.status().contains("[TITLE")) {
             sb.append("[TITLE:name] make them that title of the village (Treasurer, Planner, Steward, Wallwarden,")
-                    .append(" Waymaster, Marshal or Voyager), only once they ask for it and you agree. Saying yes")
+                    .append(" Waymaster, Marshal or Voyager), only once they ask you for it and you agree (explaining a title")
+                    .append(" gives nothing). Saying yes")
                     .append(" without the tag gives them nothing: when you agree, always add it\n");
         }
         if (s.status().contains("[SELL_HOUSE]")) {
@@ -225,6 +231,25 @@ final class Life {
                 .append(" to you. Your own worries (the dark, danger, other people) never count against them.\n");
         sb.append("Use no other tag when you don't agree or nobody asked. Never mention tags, numbers or regard.");
         return sb.toString();
+    }
+
+    /**
+     * Why the village would turn this order down, judged the same way the prompt warned the model (the server makes
+     * the real call): night, dislike or child; null if it would likely go ahead.
+     */
+    static String wouldRefuse(Persona p, Snapshot s, String verb) {
+        if (s == null) {
+            return null;
+        }
+        boolean guard = isGuard(p.mob);
+        int bonus = p.jobless && !p.child && !guard ? 15 : 0;
+        return switch (verb) {
+            case "FOLLOW" -> p.child ? "child" : s.regard() + bonus < -10 ? "dislike"
+                    : isNight() && s.regard() < 50 && !guard ? "night" : null;
+            case "GUIDE", "INTRODUCE" -> guard ? "guard_duty" : p.child ? "child"
+                    : s.regard() + bonus < (verb.equals("GUIDE") ? -20 : 0) ? "dislike" : null;
+            default -> null;
+        };
     }
 
     /** Emeralds a villager would ask for guiding: friends go free, jobless villagers like a little more. */
@@ -281,7 +306,113 @@ final class Life {
     private static final Pattern SAYS_STOP = Pattern.compile(
             "(?i)\\b(stop|quit)\\s+following\\b|\\byou\\s+can\\s+(go|leave)\\b|\\b(you're|you\\s+are)\\s+free\\s+to\\s+go\\b"
                     + "|\\bdon'?t\\s+follow\\b|\\bthat'?s\\s+far\\s+enough\\b|\\b(you're|you\\s+are)\\s+dismissed\\b"
-                    + "|^\\s*dismissed\\b|\\bleave\\s+me\\s+(alone|be)\\b|\\bno\\s+need\\s+to\\s+follow\\b");
+                    + "|^\\s*dismissed\\b|\\bleave\\s+me\\s+(alone|be)\\b|\\bno\\s+need\\s+to\\s+(follow|wait)\\b"
+                    + "|\\b(don'?t|do\\s+not)\\s+(have|need)\\s+to\\s+(wait|follow)\\b|\\b(stop|quit)\\s+waiting\\b");
+
+    /** "Follow me", "come with me", "tag along": asking the mob to come, not to lead. */
+    private static final Pattern ASKS_FOLLOW = Pattern.compile(
+            "(?i)\\b(follow|come\\s+with|walk\\s+with|come\\s+along\\s+with|join|stick\\s+with)\\s+(me|us)\\b"
+                    + "|\\b(come|tag)\\s+along\\b");
+    /** The reply goes along with it. */
+    private static final Pattern AGREES = Pattern.compile(
+            "(?i)\\b(sure|yes|yeah|alright|all\\s+right|okay|ok|of\\s+course|gladly|happy\\s+to|glad\\s+to|i'?ll\\s+come"
+                    + "|i'?m\\s+coming|coming|lead\\s+on|let'?s\\s+go|let'?s\\s+walk|let'?s\\s+head|right\\s+behind|after\\s+you"
+                    + "|with\\s+you|i'?d\\s+(like|love)\\s+(that|to)|walk\\s+with\\s+you|join\\s+you)\\b");
+    /** Asking to be led somewhere, or saying yes to an offer to lead. */
+    private static final Pattern ASKS_LEAD = Pattern.compile(
+            "(?i)\\b(take|show|lead|guide|bring|walk)\\s+(me|us)\\b|\\bthe\\s+way\\s+to\\b|\\bhow\\s+(do|can)\\s+(i|we)\\s+get\\b"
+                    + "|\\b(yes|yeah|yep|yup|sure|please|ok(ay)?|alright|all\\s+right|let'?s\\s+go|lead\\s+the\\s+way"
+                    + "|go\\s+ahead|i'?d\\s+like\\s+that)\\b");
+    /** Words that invite the mob along, or say yes to coming. */
+    private static final Pattern INVITES = Pattern.compile(
+            "(?i)\\b(let'?s\\s+(go|walk|head|explore|move)|come\\s+(on|here|again)|yes|yeah|yep|sure|okay|ok|alright"
+                    + "|please|lead\\s+on|after\\s+you|keep\\s+up|this\\s+way)\\b");
+    private static final Pattern WANTS = Pattern.compile(
+            "(?i)\\b(buy|order|deal|purchase|agreed|fine|i'?ll\\s+take|take\\s+it|sell|done)\\b");
+    private static final Pattern OFFERS_HELP = Pattern.compile(
+            "(?i)\\b(can|could|may)\\s+i\\s+help\\b|\\bi'?ll\\s+(help|take|bring|carry)\\b|\\bi\\s+can\\s+(help|take|bring|carry)\\b"
+                    + "|\\blet\\s+me\\s+(help|take|bring)\\b|\\bhow\\s+can\\s+i\\s+help\\b");
+    private static final Pattern ASKS_LOAN =Pattern.compile("(?i)\\b(lend|loan|borrow|spot\\s+me|front\\s+me)");
+    private static final Pattern ASKS_TITLE = Pattern.compile(
+            "(?i)\\b(make|name|appoint|choose)\\s+me\\b|\\b(i'?d|i\\s+would)\\s+(like|love)\\b|\\bi\\s+want\\b"
+                    + "|\\b(can|could|may)\\s+i\\s+(be|become|serve|have|take|get)\\b|\\bserve\\s+as\\b|\\bbecome\\b|\\blet\\s+me\\b"
+                    + "|\\b(yes|yeah|sure|gladly|i\\s+accept|i'?ll\\s+(take|do)\\s+it)\\b");
+    private static final Pattern WRONG_ANSWER = Pattern.compile(
+            "(?i)\\b(not\\s+quite|nope|wrong|guess\\s+again|try\\s+again|something\\s+else|not\\s+it|close,?\\s+but|good\\s+guess)\\b");
+    private static final Pattern HIDE_SEEK = Pattern.compile("(?i)\\bhide\\s*(-|and|&|n'?)?\\s*(go\\s*)?seek\\b");
+    private static final Pattern STARTS_HIDING = Pattern.compile(
+            "(?i)\\b(i'?ll\\s+hide|count\\s+to\\s+ten|you\\s+count|start\\s+counting|ready\\s+or\\s+not|come\\s+find\\s+me)\\b");
+    /** The reply turns them down. */
+    private static final Pattern TURNS_DOWN = Pattern.compile(
+            "(?i)\\b(can'?t|cannot|won'?t|not\\s+now|not\\s+tonight|rather\\s+not|i'?d\\s+rather|no,|sorry|maybe\\s+later"
+                    + "|another\\s+time|not\\s+allowed|wouldn'?t)\\b");
+
+    /**
+     * Squares the tags with what was actually said. Small models reach for [GUIDE] on "follow me", [LEND] when paying
+     * for something, [TITLE] when only explaining one, [CORRECT] for a wrong answer; and they sometimes agree in words
+     * ("I'll come", "I'll hide, you count") but drop the tag. The server still decides whether any of it can happen.
+     */
+    static void tidy(Mob mob, boolean child, String status, String said, String reply, List<Action> acts) {
+        if (said == null || reply == null) {
+            return;
+        }
+        boolean guard = isGuard(mob);
+        boolean refuses = TURNS_DOWN.matcher(reply).find();
+        boolean wantsFollow = ASKS_FOLLOW.matcher(said).find();
+        // [FOLLOW] only when they invited it: otherwise it's the model's habit of tagging something
+        if (has(acts, "FOLLOW") && !wantsFollow && !INVITES.matcher(said).find()) {
+            VillageVoices.LOG.info("[village_voices] dropped FOLLOW (not invited): \"{}\"", said);
+            acts.removeIf(a -> a.verb().equals("FOLLOW"));
+        }
+        // a deal needs them to want it, not just ask about it
+        if (!WANTS.matcher(said).find() && !ASKS_TITLE.matcher(said).find()) {
+            for (String v : List.of("CHARTER", "BUY_HOUSE", "SELL_HOUSE")) {
+                if (has(acts, v)) {
+                    VillageVoices.LOG.info("[village_voices] dropped {} (not asked for): \"{}\"", v, said);
+                    acts.removeIf(a -> a.verb().equals(v));
+                }
+            }
+        }
+        if (status != null && status.contains("a remedy to take") && !has(acts, "REMEDY") && !refuses
+                && OFFERS_HELP.matcher(said).find()) {
+            acts.add(new Action("REMEDY", ""));
+        }
+        // [GUIDE] only when they asked to be led (or said yes); "follow me" means follow
+        if (has(acts, "GUIDE") && (guard || child || !ASKS_LEAD.matcher(said).find() || wantsFollow
+                && !Pattern.compile("(?i)\\b(take|show|lead|guide|bring)\\s+(me|us)\\b").matcher(said).find())) {
+            VillageVoices.LOG.info("[village_voices] dropped GUIDE (not asked to lead): \"{}\"", said);
+            acts.removeIf(a -> a.verb().equals("GUIDE") || a.verb().equals("PRICE"));
+        }
+        if (wantsFollow && !refuses && AGREES.matcher(reply).find() && !child && !has(acts, "FOLLOW") && !has(acts, "GUIDE") && !has(acts, "STAY")
+                && !has(acts, "STOP") && !has(acts, "GO_HOME") && !has(acts, "INTRODUCE")
+                && !SAYS_STOP.matcher(said).find()) {
+            acts.add(new Action("FOLLOW", ""));
+        }
+        // [LEND] only for a loan they asked for; anything else was the model meaning to pay (the server pays only
+        // for a gift it owes, so a stray number costs nothing)
+        if (has(acts, "LEND") && !ASKS_LOAN.matcher(said).find()) {
+            for (Action a : List.copyOf(acts)) {
+                if (a.verb().equals("LEND")) {
+                    acts.remove(a);
+                    String n = a.arg() == null ? "" : a.arg().replaceAll("[^0-9]", "");
+                    if (!n.isEmpty() && !has(acts, "PAY")) {
+                        acts.add(new Action("PAYS_OUT", n));
+                    }
+                }
+            }
+        }
+        if (has(acts, "TITLE") && !ASKS_TITLE.matcher(said).find()) {
+            VillageVoices.LOG.info("[village_voices] dropped TITLE (not asked for): \"{}\"", said);
+            acts.removeIf(a -> a.verb().equals("TITLE"));
+        }
+        if (has(acts, "CORRECT") && WRONG_ANSWER.matcher(reply).find()) {
+            acts.removeIf(a -> a.verb().equals("CORRECT"));
+        }
+        if (child && !has(acts, "HIDE_AND_SEEK") && !refuses && STARTS_HIDING.matcher(reply).find()
+                && !reply.trim().endsWith("?") && (HIDE_SEEK.matcher(said).find() || ASKS_FOR_IT.matcher(said).find())) {
+            acts.add(new Action("HIDE_AND_SEEK", ""));
+        }
+    }
 
     /**
      * Sending someone home or letting them go needs no persuading, so plain words do it even when the model
@@ -310,7 +441,7 @@ final class Life {
     }
 
     private static final Pattern GIVES_EMERALDS = Pattern.compile(
-            "(?i)\\b(here'?s|here\\s+are|here,|take|have)\\b[^.!?]{0,25}?\\b(\\d+|an?|one|two|three|four|five|six"
+            "(?i)\\b(here'?s|here\\s+are|here,|take|have|i'?d\\s+give\\s+you|i'?ll\\s+give\\s+you|i\\s+can\\s+give\\s+you)\\b[^.!?]{0,25}?\\b(\\d+|an?|one|two|three|four|five|six"
                     + "|seven|eight|nine|ten|some|my|the|your|these|those)\\s+emeralds?\\b");
     /** "Gimme those two emeralds": asking for money, not paying. */
     private static final Pattern ASKS_EMERALDS = Pattern.compile(
@@ -392,7 +523,7 @@ final class Life {
         if (reply == null) {
             return false;
         }
-        boolean offer = OFFERS.matcher(reply).find() || reply.trim().endsWith("?");
+        boolean offer = OFFERS.matcher(reply).find() || reply.trim().replaceAll("[*\\s]+$", "").endsWith("?");
         return offer && (said == null || !ASKS_FOR_IT.matcher(said).find());
     }
 
@@ -558,10 +689,11 @@ final class Life {
 
     /** "I'm going to kill you", "I'll burn your village down", "you're dead"... */
     static final Pattern THREAT = Pattern.compile("(?i)(\\bi\\s*(['’]m|\\s+am)?\\s*(going\\s+to|gonna|about\\s+to|['’]ll|\\s+will|\\s+shall|\\s+want\\s+to)\\s+"
-            + "(kill|murder|slay|stab|gut|behead|slaughter|end|hurt|burn|butcher|strangle|choke|shoot|skewer)\\s+"
+            + "(kill|murder|slay|stab|gut|behead|slaughter|end|hurt|burn|butcher|strangle|choke|shoot|skewer|cut|beat|smash)\\s+"
             + "(you|u|ya|ye|all\\s+of\\s+you|every\\s*one|you\\s+all|y['’]?all|your\\s+(family|kids|village))\\b"
             + "|\\byou(['’]re|\\s+are)\\s+(dead|going\\s+to\\s+die|gonna\\s+die)\\b"
             + "|\\bi(['’]ll|\\s+will|['’]m\\s+going\\s+to|\\s+am\\s+going\\s+to|['’]m\\s+gonna)\\s+(burn|raze|torch)\\s+(this|your|the)\\s+(village|town|house|home)"
+            + "|\\b(hand\\s+over|give\\s+me|gimme)\\b[^.!?]{0,30}\\bor\\s+(else|i['’]ll|you['’]ll\\s+(regret|be\\s+sorry|pay))"
             + "|\\bprepare\\s+to\\s+die\\b)");
 
     static final Pattern BUILDINGS_TALK = Pattern.compile(

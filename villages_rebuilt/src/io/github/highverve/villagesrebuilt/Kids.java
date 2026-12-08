@@ -84,7 +84,7 @@ final class Kids {
         }
         t.putInt("n", t.getInt("n") + 1);
         child.getPersistentData().put(RIDDLES, t);
-        Regard.adjust(child, p, 2);
+        Regard.adjust(child, p, 1);
         return null;
     }
 

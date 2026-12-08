@@ -403,12 +403,12 @@ final class Palisades {
 
     // ---------------------------------------------------------------- ground and columns
 
-    /** The ground under a column, beneath anything the crews have put up (and open air). */
+    /** The ground under a column, beneath anything the crews have put up (and open air, and terrain slabs). */
     static BlockPos groundUnder(ServerLevel level, BlockPos bell, int x, int z) {
         BlockPos g = Builds.groundAtPublic(level, x, z);
         for (int i = 0; i < 10; i++) {
             BlockState s = level.getBlockState(g);
-            if (!(Works.placedAt(level, Crimes.main(level, bell), g) || s.isAir() || s.is(BlockTags.REPLACEABLE))) {
+            if (!(Works.placedAt(level, Crimes.main(level, bell), g) || s.isAir() || s.is(BlockTags.REPLACEABLE) || terrainSlab(s))) {
                 break;
             }
             g = g.below();
@@ -425,12 +425,12 @@ final class Palisades {
         for (int y = refY + 3; y >= refY - 12; y--) {
             BlockPos g = new BlockPos(x, y, z);
             BlockState s = level.getBlockState(g);
-            if (s.isAir() || s.is(BlockTags.REPLACEABLE) || s.is(BlockTags.LEAVES) || s.is(BlockTags.LOGS)
+            if (s.isAir() || s.is(BlockTags.REPLACEABLE) || s.is(BlockTags.LEAVES) || s.is(BlockTags.LOGS) || terrainSlab(s)
                     || Works.placedAt(level, main, g) || s.getCollisionShape(level, g).isEmpty() && s.getFluidState().isEmpty()) {
                 continue;
             }
             BlockState up = level.getBlockState(g.above());
-            if (up.isAir() || up.is(BlockTags.REPLACEABLE) || up.is(BlockTags.LEAVES) || up.is(BlockTags.LOGS)
+            if (up.isAir() || up.is(BlockTags.REPLACEABLE) || up.is(BlockTags.LEAVES) || up.is(BlockTags.LOGS) || terrainSlab(up)
                     || Works.placedAt(level, main, g.above())) {
                 return g;
             }
@@ -469,7 +469,9 @@ final class Palisades {
                     out.add(new Works.Task(pos, "", true, true));
                 }
             } else if (had == null || !had.item.equals(l[i]) || !level.getBlockState(pos).is(Works.block(l[i]))) {
-                out.add(new Works.Task(pos, l[i], false, false));
+                Works.Task t = new Works.Task(pos, l[i], false, false);
+                t.clear = terrainSlab(level.getBlockState(pos)); // a terrain slab gives way to the column
+                out.add(t);
             }
         }
         Col nc = new Col();
@@ -672,9 +674,21 @@ final class Palisades {
         return c == null ? Integer.MIN_VALUE : c.y - 1 - c.fill;
     }
 
-    /** Can a column's block go in here: nothing there but air, plants, a tree, or a cactus (cleared for it)? */
+    /**
+     * A half block of ground that Countered's Terrain Slabs laid over the land, or a plant it set on one: a column
+     * stands on the ground beneath and takes its place (a whole, doubled slab is ground like any other).
+     */
+    static boolean terrainSlab(BlockState s) {
+        if (!"terrain_slabs".equals(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getNamespace())) {
+            return false;
+        }
+        return !s.hasProperty(BlockStateProperties.SLAB_TYPE)
+                || s.getValue(BlockStateProperties.SLAB_TYPE) != net.minecraft.world.level.block.state.properties.SlabType.DOUBLE;
+    }
+
+    /** Can a column's block go in here: nothing there but air, plants, a tree, a cactus, or a terrain slab (cleared for it)? */
     static boolean clearable(BlockState s) {
-        return s.isAir() || s.is(BlockTags.REPLACEABLE) || s.is(BlockTags.LEAVES) || s.is(BlockTags.LOGS)
+        return s.isAir() || s.is(BlockTags.REPLACEABLE) || s.is(BlockTags.LEAVES) || s.is(BlockTags.LOGS) || terrainSlab(s)
                 || s.is(net.minecraft.world.level.block.Blocks.CACTUS) || s.is(net.minecraft.world.level.block.Blocks.BAMBOO)
                 || s.is(net.minecraft.world.level.block.Blocks.SUGAR_CANE) || s.is(net.minecraft.world.level.block.Blocks.WATER)
                 || s.is(net.minecraft.world.level.block.Blocks.KELP) || s.is(net.minecraft.world.level.block.Blocks.KELP_PLANT)

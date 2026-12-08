@@ -166,7 +166,7 @@ final class Service {
         for (Mob m : level.getEntitiesOfClass(Mob.class, new AABB(bell).inflate(64, 24, 64),
                 m -> m.isAlive() && (m instanceof Villager || GuardCompat.isGuard(m)))) {
             Regard.grudge(m, p.getUUID(), false);
-            Regard.adjust(m, p, 2);
+            Regard.adjust(m, p, 1);
         }
         p.playNotifySound(SoundEvents.PLAYER_LEVELUP, net.minecraft.sounds.SoundSource.PLAYERS, 0.6f, 1.2f);
         p.sendSystemMessage(Msg.of("[[Community service done]]: " + (result.isEmpty() ? "thank you" : result) + "."));

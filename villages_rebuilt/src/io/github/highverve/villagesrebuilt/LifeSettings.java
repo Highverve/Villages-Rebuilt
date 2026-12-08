@@ -34,9 +34,9 @@ public final class LifeSettings {
     public boolean callGuards = true;
     /** Chance a called guard fines you (1-2 emeralds) instead of just warning you. */
     public double callGuardsFineChance = 0.2;
-    /** Clerics hear confessions: once a day, villagers within 64 blocks like you this much more. */
+    /** Clerics hear confessions: once a day, the cleric who hears it likes you this much more. */
     public boolean confessions = true;
-    public int confessionRegard = 2;
+    public int confessionRegard = 1;
     /** Most regard a pleasant conversation can earn per villager per day (+1 per pleasant message). */
     public int talkRegardPerDay = 3;
     /** Villagers at work won't go off guiding/following unless they like you at least this much. */
@@ -72,7 +72,7 @@ public final class LifeSettings {
     /** Children play hide and seek; finding them earns this much regard. */
     public boolean hideAndSeek = true;
     public int hideAndSeekRegard = 3;
-    /** Sleeping in a bed in a village makes it your home; neighbors warm to you a little each morning there. */
+    /** A house you own in a village is your home: you're a resident there, and neighbors notice when you've been away. */
     public boolean homes = true;
     /** At night guards may ask for help; killing at least nightWatchKills monsters near the village earns its thanks. */
     public boolean nightWatch = true;
@@ -189,6 +189,14 @@ public final class LifeSettings {
     /** Once per village: a builder's stake for a house (random size) on reaching rewardStanding. */
     public boolean houseReward = true;
     public int rewardStanding = 70;
+
+    /**
+     * The standing (average regard) a village wants before the elder sells you a house or takes your order for one.
+     * Owning a house there is what makes you a resident.
+     */
+    public int houseStanding = 20;
+    /** Gifts a day, per villager, that win regard: +1 each. */
+    public int giftRegardPerDay = 3;
 
     /** Village Charters: found a village of your own. Elders sell one at charterStanding, for charterPrice. */
     public boolean charters = true;
@@ -362,7 +370,7 @@ public final class LifeSettings {
     public int hammerPalisadeColumns = 4, hammerPathBlocks = 10;
     /** Regard a title given (or taken) is worth with its holder, and with their family and friends. */
     public int titleRegard = 8, titleRegardKin = 2;
-    public int hammerHelpRegard = 12;
+    public int hammerHelpRegard = 8;
     public int hammerHelpStanding = 1;
     /** A walled village outgrowing its palisade walls in more land: lobes this big, at most this many. */
     public int palisadeLobeRadius = 24;
@@ -391,8 +399,11 @@ public final class LifeSettings {
     /** And this much on top, whatever the village's size. */
     public int treasuryMarketBase = 5;
     public int treasuryMigrationFee = 5;
-    /** Donations: emeralds a day that win regard (more are still welcome), and emeralds per point of regard. */
-    public int donationCap = 12, donationPerRegard = 4;
+    /**
+     * Donations a day that win regard: each is +1 with the Elder, the Advisor and villagers holding a title (the ones
+     * who answer for the treasury). Ordinary villagers don't notice. More donations are still welcome.
+     */
+    public int donationRegardTimes = 3;
     /** Expeditions: open at this many villagers; the village sends its own every this many days. */
     public boolean expeditions = true;
     public int expeditionVillagers = 7, expeditionAutoDays = 2;

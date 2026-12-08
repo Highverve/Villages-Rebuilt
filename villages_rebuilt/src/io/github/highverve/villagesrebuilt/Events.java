@@ -315,7 +315,7 @@ final class Events {
                 int ticks = e.presence.merge(id, 20, Integer::sum);
                 if (ticks >= 600) {
                     e.attended.add(id);
-                    int gain = sad(e) ? 4 : 3;
+                    int gain = sad(e) ? 2 : 1;
                     Mob thanker = null;
                     for (Villager v : level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(64, 24, 64), Villager::isAlive)) {
                         Regard.adjust(v, p, gain);

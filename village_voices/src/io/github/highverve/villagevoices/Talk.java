@@ -476,6 +476,7 @@ final class Talk {
                 acts.removeIf(a -> !a.verb().equals("MOOD") || a.arg() == null || a.arg().contains("-"));
             } else {
                 UUID tid = target.getUUID();
+                Life.tidy(target, p.child, snap != null ? snap.status() : null, said, Life.strip(reply), acts);
                 boolean leads = Life.has(acts, "GUIDE") || Life.has(acts, "INTRODUCE") || Life.has(acts, "HIDE_AND_SEEK");
                 Long at = OFFERED_AT.get(tid);
                 boolean fresh = at != null && System.currentTimeMillis() - at < 180_000;
@@ -522,6 +523,15 @@ final class Talk {
                     VillageVoices.LOG.info("[village_voices] {}'s reply had nothing sayable left: {}", p.name, reply);
                 }
                 if (err == null && order) {
+                    // a bare tag the village will refuse anyway: skip the "Alright." and go straight to saying no
+                    for (Life.Action a : acts) {
+                        String no = a.verb().equals("MOOD") ? null : Life.wouldRefuse(p, snap, a.verb());
+                        if (no != null) {
+                            Reactions.refused(target.getId(), a.verb(), no);
+                            Holds.hold(target, player, 60);
+                            return;
+                        }
+                    }
                     // the words got lost, but they did agree to something: do it (a refusal still gets spoken)
                     Life.apply(target, acts);
                     ActionTextApi.say(target, AGREED[RNG.nextInt(AGREED.length)]);

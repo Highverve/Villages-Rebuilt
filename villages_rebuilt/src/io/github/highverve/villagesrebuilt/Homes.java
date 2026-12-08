@@ -11,8 +11,8 @@ import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.event.entity.player.PlayerWakeUpEvent;
 
 /**
- * Sleep in a bed inside a village and it's your home: you're a neighbor there. Neighbors warm to you a little each
- * morning you wake up at home, and notice when you've been away for a few days.
+ * Own a house in a village (bought from the elder, or built from a builder's stake) and it's your home: you're a
+ * resident there. Neighbors notice when you've been away for a few days.
  */
 final class Homes {
     static final class Home {
@@ -24,16 +24,36 @@ final class Homes {
         long lastNeighborDay = -1;
         int awayDays;
         long welcomeUntil;
+        /** Set when the home came with a house they own (bought, or built from a stake), not just a bed slept in. */
+        boolean owned;
     }
 
     private Homes() {
     }
 
+    /**
+     * The player's home: only a house they own in a village (bought from the elder, or built from a builder's stake).
+     * Homes from older versions, set just by sleeping in a bed, count only if that bed is in a house they own.
+     */
     static Home of(Player p) {
-        return LifeState.data.homes.get(p.getUUID().toString());
+        Home h = LifeState.data.homes.get(p.getUUID().toString());
+        if (h == null || h.owned) {
+            return h;
+        }
+        String id = p.getUUID().toString();
+        BlockPos at = new BlockPos(h.x, h.y, h.z);
+        for (Houses.Deed d : LifeState.data.deeds) {
+            if (d.owner.equals(id) && d.dim.equals(h.dim) && net.minecraft.world.level.levelgen.structure.BoundingBox
+                    .fromCorners(new BlockPos(d.x0, d.y0, d.z0), new BlockPos(d.x1, d.y1, d.z1)).inflatedBy(2).isInside(at)) {
+                h.owned = true;
+                LifeState.save();
+                return h;
+            }
+        }
+        return null;
     }
 
-    /** A house the village built for you: it's your home now. */
+    /** A house you bought or the village built for you: it's your home now, and you're a resident there. */
     static void claim(ServerPlayer p, ServerLevel level, BlockPos bed) {
         if (!LifeSettings.get().homes) {
             return;
@@ -47,59 +67,41 @@ final class Homes {
         h.place = WaystoneCompat.nameNear(level, bed.getX(), bed.getZ(), 128);
         h.since = day;
         h.lastSeenDay = day;
+        h.owned = true;
         LifeState.data.homes.put(p.getUUID().toString(), h);
         LifeState.save();
+        VillagesRebuilt.LOG.info("[villages_rebuilt] {} now lives in {} (bed at {})", p.getName().getString(),
+                h.place == null ? "a village" : h.place, bed.toShortString());
+        List<Villager> around = level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(bed).inflate(64, 16, 64),
+                Villager::isAlive);
+        Mob first = around.stream().filter(v -> !v.isSleeping())
+                .min((a, b) -> Double.compare(a.distanceToSqr(p), b.distanceToSqr(p))).orElse(null);
+        for (Villager v : around) {
+            VillagesRebuiltApi.fire(v, p, "neighbor_known", ""); // everyone in town learns who you are
+        }
+        if (first != null) {
+            VillagesRebuiltApi.fire(first, p, "new_neighbor", "");
+        }
     }
 
+    /**
+     * Sleeping no longer makes a home (owning a house does); in your own house it just keeps track of which bed you
+     * use. No regard for it either: residency is earned with the house.
+     */
     static void onWake(PlayerWakeUpEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p) || !LifeSettings.get().homes || e.wakeImmediately()
                 || p.getSleepTimer() < 90) {
             return;
         }
-        ServerLevel level = p.serverLevel();
         BlockPos bed = p.getSleepingPos().orElse(p.blockPosition());
-        List<Villager> around = level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(bed).inflate(40, 16, 40),
-                Villager::isAlive);
-        if (around.size() < 2) {
-            return;
-        }
-        long day = level.getDayTime() / 24000L;
         Home h = of(p);
-        String dim = level.dimension().location().toString();
-        boolean same = h != null && h.dim.equals(dim) && bed.distSqr(new BlockPos(h.x, h.y, h.z)) < 48 * 48;
-        if (!same) {
-            h = new Home();
-            h.dim = dim;
-            h.x = bed.getX();
-            h.y = bed.getY();
-            h.z = bed.getZ();
-            h.place = WaystoneCompat.nameNear(level, bed.getX(), bed.getZ(), 128);
-            h.since = day;
-            h.lastSeenDay = day;
-            LifeState.data.homes.put(p.getUUID().toString(), h);
-            LifeState.save();
-            VillagesRebuilt.LOG.info("[villages_rebuilt] {} now lives in {} (bed at {})", p.getName().getString(),
-                    h.place == null ? "a village" : h.place, bed.toShortString());
-            Mob first = around.stream().filter(v -> !v.isSleeping())
-                    .min((a, b) -> Double.compare(a.distanceToSqr(p), b.distanceToSqr(p))).orElse(null);
-            for (Villager v : around) {
-                VillagesRebuiltApi.fire(v, p, "neighbor_known", ""); // everyone in town learns who you are
-            }
-            if (first != null) {
-                VillagesRebuiltApi.fire(first, p, "new_neighbor", "");
-            }
+        if (h == null || !h.dim.equals(p.serverLevel().dimension().location().toString())
+                || bed.distSqr(new BlockPos(h.x, h.y, h.z)) > 16 * 16) {
             return;
         }
         h.x = bed.getX();
         h.y = bed.getY();
         h.z = bed.getZ();
-        if (h.lastNeighborDay != day) {
-            h.lastNeighborDay = day;
-            for (Villager v : level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(bed).inflate(32, 12, 32),
-                    Villager::isAlive)) {
-                Regard.adjust(v, p, 1);
-            }
-        }
         LifeState.save();
     }
 

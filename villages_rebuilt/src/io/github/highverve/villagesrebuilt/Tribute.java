@@ -90,10 +90,10 @@ final class Tribute {
         out.add(new Net.Row(Net.CENTER, Treasury.balance(level, bell) + " in the treasury", List.of("minecraft:emerald"),
                 "", ""));
         out.add(new Net.Row(Net.CENTER, "Amount: " + n + (n == 1 ? " emerald" : " emeralds"), List.of(), "", ""));
-        int left = Math.max(0, cfg.donationCap - donatedToday(level, bell, p));
+        int left = Math.max(0, cfg.donationRegardTimes - donatedToday(level, bell, p));
         out.add(new Net.Row("Donate " + n + (n == 1 ? " emerald" : " emeralds"), left == 0
                 ? "No more regard can be earned today"
-                : "Warms every villager to you · " + left + " more today will count"
+                : "Warms the Elder, Advisor and titled villagers to you · " + left + " more today will count"
                         + (p.getAbilities().instabuild ? " · free in creative" : ""), List.of("minecraft:emerald"),
                 "Donate", "tri:donate"));
         out.add(Net.divider("Tribute"));
@@ -150,25 +150,24 @@ final class Tribute {
             }
         }
         LifeSettings cfg = LifeSettings.get();
-        int counts = Math.min(n, Math.max(0, cfg.donationCap - donatedToday(level, bell, p)));
+        // donations counted today (not emeralds): the first few each win +1 with those who answer for the treasury
+        int before = donatedToday(level, bell, p);
+        int counts = before < cfg.donationRegardTimes ? 1 : 0;
         Treasury.Book b = Treasury.book(level, bell);
         long day = level.getDayTime() / 24000L;
-        b.donated.put(p.getUUID().toString(), new long[] {day, donatedToday(level, bell, p) + n});
+        b.donated.put(p.getUUID().toString(), new long[] {day, before + 1});
         Treasury.add(level, bell, n, "donated by " + p.getName().getString(), false);
         if (counts > 0) {
             Mob elder = Elder.elder(level, bell);
-            double per = counts / (double) Math.max(1, cfg.donationPerRegard);
             for (Villager v : Laws.folk(level, bell)) {
-                double w = Roles.weight(level, bell, v, elder); // the elder 2x, the Advisor 1.5x, a title 1.25x
-                int d = (int) Math.round(per * w);
-                if (d > 0) {
-                    Regard.adjust(v, p, d);
+                if (Roles.weight(level, bell, v, elder) > 1.0) { // the elder, the Advisor, a title holder
+                    Regard.adjust(v, p, 1);
                 }
             }
         }
         p.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, net.minecraft.sounds.SoundSource.PLAYERS, 0.6f, 1.2f);
         Works.say(p, "You gave " + Msg.g(n + (n == 1 ? " emerald" : " emeralds")) + " to " + Msg.g(Standing.placeName(level, bell))
-                + (counts > 0 ? ". The villagers are touched." : "."), ChatFormatting.GOLD);
+                + (counts > 0 ? ". The village's leaders are grateful." : "."), ChatFormatting.GOLD);
         return true;
     }
 

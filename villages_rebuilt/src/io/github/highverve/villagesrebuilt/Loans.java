@@ -84,7 +84,7 @@ final class Loans {
         if (use >= owed) {
             mob.getPersistentData().remove(KEY);
             boolean late = mob.level().getGameTime() > t.getLong("due");
-            Regard.adjust(mob, p, late ? 2 : 6);
+            Regard.adjust(mob, p, late ? 2 : 5);
             VillagesRebuiltApi.fire(mob, p, "loan_repaid", String.valueOf(use));
         } else {
             t.putInt("owed", owed - use);

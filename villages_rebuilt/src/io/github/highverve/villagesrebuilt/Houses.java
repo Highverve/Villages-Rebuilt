@@ -145,7 +145,7 @@ final class Houses {
             }
         }
         for (Homes.Home home : LifeState.data.homes.values()) {
-            if (home.dim.equals(level.dimension().location().toString()) && h.box().inflatedBy(1).isInside(
+            if (home.owned && home.dim.equals(level.dimension().location().toString()) && h.box().inflatedBy(1).isInside(
                     new BlockPos(home.x, home.y, home.z))) {
                 return true;
             }
@@ -292,6 +292,9 @@ final class Houses {
         BlockPos bell = Crimes.bell(level, mob.blockPosition(), 64);
         if (bell == null) {
             return "cannot";
+        }
+        if (Crimes.villageRegard(level, bell, p) < LifeSettings.get().houseStanding) {
+            return "low_standing";
         }
         String want = arg == null ? "" : arg.toLowerCase(java.util.Locale.ROOT);
         House pick = null;
@@ -585,7 +588,12 @@ final class Houses {
                     + " emeralds; they pay by handing them to you.");
         }
         List<House> sale = forSale(level, bell);
-        if (!sale.isEmpty()) {
+        boolean trusted = Crimes.villageRegard(level, bell, p) >= LifeSettings.get().houseStanding;
+        if (!sale.isEmpty() && !trusted) {
+            out.add("The village has empty houses, but it only sells them to folk it knows and trusts, and " + n
+                    + " isn't there yet: they'd need a better standing here first. Owning a house is what makes someone"
+                    + " a resident.");
+        } else if (!sale.isEmpty()) {
             List<String> list = new ArrayList<>();
             for (House h : sale.subList(0, Math.min(4, sale.size()))) {
                 list.add("a " + h.size() + " house " + where(bell, h.box()) + " (" + Builds.price(h.size()) + " emeralds)");

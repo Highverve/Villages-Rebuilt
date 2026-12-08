@@ -468,7 +468,7 @@ final class Signs {
         }
         for (var e : LifeState.data.homes.entrySet()) {
             Homes.Home h = e.getValue();
-            if (h.dim.equals(dim) && box.inflatedBy(1).isInside(new BlockPos(h.x, h.y, h.z)) && !ids.contains(e.getKey())) {
+            if (h.owned && h.dim.equals(dim) && box.inflatedBy(1).isInside(new BlockPos(h.x, h.y, h.z)) && !ids.contains(e.getKey())) {
                 ids.add(e.getKey());
             }
         }

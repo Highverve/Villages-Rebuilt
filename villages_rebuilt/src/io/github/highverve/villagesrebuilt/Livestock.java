@@ -35,9 +35,13 @@ final class Livestock {
         LAST.clear();
     }
 
-    /** Marks an animal the village bought as its own. */
+    /**
+     * Marks an animal the village bought as its own. It never despawns (with a mod such as Respawning Animals, wild
+     * animals wander off when no one's near; the village's own stay put).
+     */
     static void mark(ServerLevel level, BlockPos bell, Mob m) {
         m.getPersistentData().putString(TAG, Builds.vkey(level, Crimes.main(level, bell)));
+        m.setPersistenceRequired();
     }
 
     static boolean village(Entity e) {
@@ -65,6 +69,22 @@ final class Livestock {
                 && !Targets.targeted(level, an);
     }
 
+    /**
+     * An animal the law here covers stays: when something (a mod such as Respawning Animals) would have it despawn,
+     * it's kept for good instead. Asked only at that moment, so the village lookup costs nothing otherwise.
+     */
+    static void onDespawn(net.neoforged.neoforge.event.entity.living.MobDespawnEvent e) {
+        if (e.getResult() != net.neoforged.neoforge.event.entity.living.MobDespawnEvent.Result.ALLOW
+                || !(e.getEntity() instanceof net.minecraft.world.entity.animal.Animal a)
+                || !(a.level() instanceof ServerLevel level)) {
+            return;
+        }
+        if (covered(level, a)) {
+            a.setPersistenceRequired();
+            e.setResult(net.neoforged.neoforge.event.entity.living.MobDespawnEvent.Result.DENY);
+        }
+    }
+
     /** The young of a village animal belong to the village too. */
     static void onBaby(BabyEntitySpawnEvent e) {
         if (e.getChild() == null) {
@@ -73,6 +93,9 @@ final class Livestock {
         Mob from = village(e.getParentA()) ? e.getParentA() : village(e.getParentB()) ? e.getParentB() : null;
         if (from != null) {
             e.getChild().getPersistentData().putString(TAG, from.getPersistentData().getString(TAG));
+            if (e.getChild() instanceof Mob child) {
+                child.setPersistenceRequired();
+            }
         }
     }
 
