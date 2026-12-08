@@ -65,7 +65,7 @@ final class Service {
         t.bz = bell.getZ();
         List<String> kinds = new ArrayList<>(List.of("deliver", "farm", LifeState.night(level) ? "patrol" : "light"));
         List<Villager> folk = level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(48, 16, 48),
-                v -> v.isAlive() && !v.isBaby());
+                Membership.mine(level, bell, v -> v.isAlive() && !v.isBaby()));
         folk.sort(Comparator.comparing(Entity::getUUID));
         if (folk.isEmpty()) {
             kinds.remove("deliver");

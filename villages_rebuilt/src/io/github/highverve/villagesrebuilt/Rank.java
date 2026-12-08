@@ -191,6 +191,9 @@ final class Rank {
                 LifeState.save();
                 continue;
             }
+            if (p.isCreative()) {
+                continue; // a rank set by hand in creative stays put, whatever the standing says
+            }
             int now = was;
             Long hold = LifeState.data.rankHold.get(key);
             boolean held = hold != null && level.getDayTime() / 24000L < hold;

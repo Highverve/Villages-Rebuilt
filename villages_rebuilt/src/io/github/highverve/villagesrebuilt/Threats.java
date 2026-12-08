@@ -511,7 +511,7 @@ final class Threats {
         Task task = t.task;
         t.task = null;
         int r = radius(level, bell);
-        List<Villager> folk = level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(r, 32, r), Villager::isAlive);
+        List<Villager> folk = level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(r, 32, r), Membership.mine(level, bell, Villager::isAlive));
         for (String id : task.by) {
             ServerPlayer p = level.getServer().getPlayerList().getPlayer(UUID.fromString(id));
             if (p == null) {

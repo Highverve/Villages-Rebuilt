@@ -733,7 +733,7 @@ final class Expeditions {
     static int villagers(ServerLevel level, BlockPos bell) {
         BlockPos main = Crimes.main(level, bell);
         int n = level.getEntitiesOfClass(Villager.class, new net.minecraft.world.phys.AABB(main).inflate(64, 24, 64),
-                Villager::isAlive).size();
+                Membership.mine(level, main, Villager::isAlive)).size();
         for (Trip t : book(level, main).trips) {
             if (t.state.equals("away")) {
                 n += t.party.size();

@@ -597,7 +597,29 @@ final class Builds {
 
     /** A style's pool of a kind ("houses", "town_centers", "decor"): vanilla styles go by short name. */
     static String pool(String style, String kind) {
-        return style.contains(":") ? style + "/" + kind : "minecraft:village/" + style + "/" + kind;
+        if (!style.contains(":")) {
+            return "minecraft:village/" + style + "/" + kind;
+        }
+        String id = style + "/" + kind;
+        String alt = POOL_ALT.get(kind);
+        if (alt != null && !poolExists(id) && poolExists(style + "/" + alt)) {
+            return style + "/" + alt; // ChoiceTheorem's villages say "house" and "deco"
+        }
+        return id;
+    }
+
+    private static final Map<String, String> POOL_ALT = Map.of("houses", "house", "decor", "deco");
+
+    private static boolean poolExists(String id) {
+        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        ResourceLocation rl = ResourceLocation.tryParse(id);
+        return server != null && rl != null && server.registryAccess().registryOrThrow(Registries.TEMPLATE_POOL).containsKey(rl);
+    }
+
+    /** A house plan: "house" in its name, or any plan kept in a "house"/"houses" folder. */
+    static boolean housePlan(String id) {
+        int cut = id.lastIndexOf('/');
+        return HOUSE_NAME.matcher(id).find() || cut > 0 && (id.substring(0, cut).endsWith("/house") || id.substring(0, cut).endsWith("/houses"));
     }
 
     /** The structure plans in a pool, in a fixed order. */
@@ -634,7 +656,7 @@ final class Builds {
             String base = path.substring(0, path.length() - "/town_centers".length());
             if (id.getNamespace().equals("minecraft") && base.startsWith("village/") || id.getNamespace().equals("graveyard")
                     || base.matches(".*(piglin|trader|ruin|outpost|overrun|abandoned|zombie|pillager|illager).*")
-                    || reg.get(ResourceLocation.fromNamespaceAndPath(id.getNamespace(), base + "/houses")) == null) {
+                    || !poolExists(pool(id.getNamespace() + ":" + base, "houses"))) {
                 continue;
             }
             boolean bell = false;
@@ -1069,7 +1091,7 @@ final class Builds {
     private static final java.util.regex.Pattern HOUSE_NAME = java.util.regex.Pattern.compile(
             "[^/]*house[^/]*$");
     private static final java.util.regex.Pattern SIZE_WORD = java.util.regex.Pattern.compile(
-            "(?:^|[_/])(small|tiny|little|medium|mid|large|big)(?:$|_)");
+            "(?:^|[_/])(small|tiny|little|medium|med|mid|large|big)(?:$|_)");
     private static final Map<String, Map<String, List<String>>> FOLDER_SIZES = new HashMap<>();
 
     /**
@@ -1092,7 +1114,7 @@ final class Builds {
             }
             String id = m.group(1);
             int cut = id.lastIndexOf('/');
-            if (cut > 0 && HOUSE_NAME.matcher(id).find()) {
+            if (cut > 0 && housePlan(id)) {
                 count.merge(id.substring(0, cut), 1, Integer::sum);
             }
         }
@@ -1107,7 +1129,7 @@ final class Builds {
         Map<String, List<String>> bySize = FOLDER_SIZES.computeIfAbsent(folder, f -> {
             List<String> all = level.getServer().getStructureManager().listTemplates().map(ResourceLocation::toString)
                     .filter(id -> id.startsWith(f + "/") && id.indexOf('/', f.length() + 1) < 0
-                            && HOUSE_NAME.matcher(id.substring(f.length() + 1)).find())
+                            && (HOUSE_NAME.matcher(id.substring(f.length() + 1)).find() || f.endsWith("/house") || f.endsWith("/houses")))
                     .sorted().toList();
             Map<String, List<String>> m = new HashMap<>();
             List<String> unsized = new ArrayList<>();
@@ -2287,7 +2309,7 @@ final class Builds {
             }
         }
         BlockPos bell = new BlockPos(b.bx, b.by, b.bz);
-        List<Villager> folk = level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(48), v -> v.isAlive() && !v.isBaby());
+        List<Villager> folk = level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(48), Membership.mine(level, bell, v -> v.isAlive() && !v.isBaby()));
         for (var en : b.helped.entrySet()) {
             ServerPlayer pl;
             try {
@@ -3434,8 +3456,8 @@ final class Builds {
         }
         // a generated village: the style its own houses came from (a modded one too), else the land's
         String f = folder(level, bell);
-        if (f != null && f.endsWith("/houses")) {
-            String st = f.substring(0, f.length() - "/houses".length());
+        if (f != null && (f.endsWith("/houses") || f.endsWith("/house"))) {
+            String st = f.substring(0, f.lastIndexOf('/'));
             if (st.startsWith("minecraft:village/")) {
                 st = st.substring("minecraft:village/".length());
             }
@@ -4497,7 +4519,7 @@ final class Builds {
             if (active || wish == null && built >= LifeSettings.get().maxNewHouses) {
                 continue;
             }
-            int folk = level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(64, 24, 64), Villager::isAlive).size();
+            int folk = level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(64, 24, 64), Membership.mine(level, bell, Villager::isAlive)).size();
             long beds = level.getPoiManager().getCountInRange(h -> h.is(PoiTypes.HOME), bell, 64, PoiManager.Occupancy.ANY);
             if (wish == null && folk <= beds) {
                 continue;

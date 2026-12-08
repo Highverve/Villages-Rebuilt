@@ -274,7 +274,7 @@ final class Social {
     /** Midday: villagers gather at the bell to eat together, and swap opinions while they're at it. */
     private static void meal(ServerLevel level, BlockPos bell, String vk, long day, long tod) {
         List<Villager> folk = level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(40, 12, 40),
-                v -> v.isAlive() && !v.isBaby() && !busy(v) && !walking(v.getUUID()) && !Stuck.helpedLately(level, v.getUUID()));
+                Membership.mine(level, bell, v -> v.isAlive() && !v.isBaby() && !busy(v) && !walking(v.getUUID()) && !Stuck.helpedLately(level, v.getUUID())));
         List<Villager> at = new ArrayList<>();
         for (Villager v : folk) {
             if (v.blockPosition().distSqr(bell) > 36) {
@@ -304,7 +304,7 @@ final class Social {
 
     private static void startTrade(ServerLevel level, BlockPos bell) {
         List<Villager> folk = level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(32, 12, 32),
-                v -> v.isAlive() && !v.isBaby() && !busy(v) && !walking(v.getUUID()) && goods(v) != null);
+                Membership.mine(level, bell, v -> v.isAlive() && !v.isBaby() && !busy(v) && !walking(v.getUUID()) && goods(v) != null));
         if (folk.size() < 2) {
             return;
         }

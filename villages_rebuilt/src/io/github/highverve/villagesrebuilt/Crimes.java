@@ -486,8 +486,9 @@ final class Crimes {
      * with a sword for the night (the night levy, who keep what they think of people).
      */
     static List<net.minecraft.world.entity.Mob> folk(ServerLevel level, BlockPos bell) {
+        java.util.function.Predicate<Villager> mine = Membership.member(level, bell);
         return level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(bell).inflate(48),
-                m -> m.isAlive() && (m instanceof Villager v && !v.isBaby() || m.getPersistentData().contains(Militia.KEY)));
+                m -> m.isAlive() && (m instanceof Villager v && !v.isBaby() && mine.test(v) || m.getPersistentData().contains(Militia.KEY)));
     }
 
     /** Hurt someone here just now, or killed someone recently and the village still hates you. */

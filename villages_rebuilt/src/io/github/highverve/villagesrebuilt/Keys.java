@@ -138,7 +138,7 @@ final class Keys {
             p.getPersistentData().putLong(tag, day + 1);
             Regard.adjust(mob, p, LifeSettings.get().keySaleRegard);
             for (Villager v : level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(48),
-                    v -> v != mob && v.isAlive() && !v.isBaby())) {
+                    Membership.mine(level, bell, v -> v != mob && v.isAlive() && !v.isBaby()))) {
                 Regard.set(v, p.getUUID(), Regard.own(v, p.getUUID()) + LifeSettings.get().keySaleStanding);
             }
         }

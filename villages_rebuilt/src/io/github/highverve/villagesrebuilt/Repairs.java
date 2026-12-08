@@ -581,8 +581,8 @@ final class Repairs {
         BlockPos pos = new BlockPos(w.target.x, w.target.y, w.target.z);
         if (worker == null) {
             for (Villager v : level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(64, 24, 64),
-                    v -> v.isAlive() && !v.isBaby() && !Social.busy(v) && !taken(vk, crew, null, v.getUUID())
-                            && !Works.crewing(v.getUUID()))) {
+                    Membership.mine(level, bell, v -> v.isAlive() && !v.isBaby() && !Social.busy(v) && !taken(vk, crew, null, v.getUUID())
+                            && !Works.crewing(v.getUUID())))) {
                 boolean mason = v.getVillagerData().getProfession() == VillagerProfession.MASON;
                 boolean bestMason = worker != null && worker.getVillagerData().getProfession() == VillagerProfession.MASON;
                 if (worker == null || mason && !bestMason

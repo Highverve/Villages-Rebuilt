@@ -48,10 +48,10 @@ final class Testing {
         out.add(Net.divider("Rank"));
         for (int r = Rank.STRANGER; r <= Rank.ELDER; r++) {
             LifeSettings cfg = LifeSettings.get();
-            String sub = r == Rank.STRANGER ? "A home near the bell still makes you a Resident · Standing " + (cfg.advisorGain - 5) + " at most"
-                    : r == Rank.RESIDENT ? "Normally from having your home here · Standing " + (cfg.advisorGain - 5) + " at most"
-                    : r == Rank.ADVISOR ? "Sets Standing to " + (cfg.advisorGain + 5) + " at least, so it sticks"
-                    : "Sets Standing to " + Math.min(100, cfg.elderGain + 3) + " at least · another player Elder steps down";
+            String sub = r == Rank.STRANGER ? "Owning a house here still makes you a Resident · standing unchanged"
+                    : r == Rank.RESIDENT ? "Normally from owning a house here · standing unchanged"
+                    : r == Rank.ADVISOR ? "Standing unchanged; kept while you're in creative"
+                    : "Standing unchanged; kept while you're in creative · another player Elder steps down";
             out.add(new Net.Row(Rank.name(r) + (r == rank ? " · current" : ""), sub, List.of(), "Set",
                     r == rank ? "" : "cre:rank:" + r));
         }
@@ -107,16 +107,7 @@ final class Testing {
             }
             case "rank" -> {
                 int r = Integer.parseInt(a[2]);
-                // standing to match, or the five-second rank check undoes it at once
-                LifeSettings cfg = LifeSettings.get();
-                int st = Crimes.villageRegard(level, Crimes.main(level, bell), p);
-                if (r >= Rank.ELDER && st <= cfg.elderGain) {
-                    standTo(level, bell, p, Math.min(100, cfg.elderGain + 3));
-                } else if (r == Rank.ADVISOR && st <= cfg.advisorGain) {
-                    standTo(level, bell, p, cfg.advisorGain + 5);
-                } else if (r < Rank.ADVISOR && st >= cfg.advisorGain) {
-                    standTo(level, bell, p, cfg.advisorGain - 5);
-                }
+                // standing is left alone: in creative the rank check doesn't move a rank set here
                 Rank.set(level, bell, p, r);
                 return Ledger.TESTING;
             }

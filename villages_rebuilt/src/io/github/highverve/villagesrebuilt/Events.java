@@ -271,7 +271,7 @@ final class Events {
                 }
             }
             List<Villager> folk = level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(64, 24, 64),
-                    v -> v.isAlive() && !v.isSleeping() && !Orders.has(v.getUUID()) && !Kids.active(v.getUUID()));
+                    Membership.mine(level, bell, v -> v.isAlive() && !v.isSleeping() && !Orders.has(v.getUUID()) && !Kids.active(v.getUUID())));
             boolean founders = e.kind.equals("founders");
             NOW.add(new Gathering(level, bell, folk.stream().map(Villager::getUUID).toList(), e.kind));
             SNAP = List.copyOf(NOW);
@@ -317,7 +317,7 @@ final class Events {
                     e.attended.add(id);
                     int gain = sad(e) ? 2 : 1;
                     Mob thanker = null;
-                    for (Villager v : level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(64, 24, 64), Villager::isAlive)) {
+                    for (Villager v : level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(64, 24, 64), Membership.mine(level, bell, Villager::isAlive))) {
                         Regard.adjust(v, p, gain);
                         if (thanker == null || v.distanceToSqr(p) < thanker.distanceToSqr(p)) {
                             thanker = v;

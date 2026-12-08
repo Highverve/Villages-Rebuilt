@@ -199,7 +199,7 @@ final class Ledger {
         Elder.elderName(level, bell); // checks the elder is still around (a new one if they've wandered off)
         int r = radius(level, bell);
         AABB area = new AABB(bell).inflate(r, 32, r);
-        List<Villager> folk = level.getEntitiesOfClass(Villager.class, area, Villager::isAlive);
+        List<Villager> folk = level.getEntitiesOfClass(Villager.class, area, Membership.mine(level, bell, Villager::isAlive));
         List<Mob> guards = level.getEntitiesOfClass(Mob.class, area, m -> m.isAlive() && GuardCompat.isGuard(m));
         int golems = level.getEntitiesOfClass(IronGolem.class, area, IronGolem::isAlive).size();
         long kids = folk.stream().filter(Villager::isBaby).count();
@@ -565,7 +565,7 @@ final class Ledger {
             case "callall" -> {
                 int n = 0;
                 for (Villager v : level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(r, 32, r),
-                        v -> v.isAlive() && !v.isSleeping() && !v.isBaby())) {
+                        Membership.mine(level, bell, v -> v.isAlive() && !v.isSleeping() && !v.isBaby()))) {
                     BlockPos spot = ring.offset(level.random.nextInt(9) - 4, 0, level.random.nextInt(9) - 4);
                     Builds.keepFor(level, v, spot, ring, 1200);
                     CALLED.add(v.getUUID());

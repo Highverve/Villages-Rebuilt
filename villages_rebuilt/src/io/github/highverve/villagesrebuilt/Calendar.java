@@ -379,7 +379,7 @@ final class Calendar {
         s[1]++;
         Mob thanker = null;
         for (Villager v : level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(64, 24, 64),
-                v -> v.isAlive() && v.getVillagerData().getProfession() == VillagerProfession.FARMER)) {
+                Membership.mine(level, bell, v -> v.isAlive() && v.getVillagerData().getProfession() == VillagerProfession.FARMER))) {
             Regard.adjust(v, p, 1);
             if (!v.isSleeping() && (thanker == null || v.distanceToSqr(p) < thanker.distanceToSqr(p))) {
                 thanker = v;

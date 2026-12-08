@@ -799,7 +799,7 @@ final class Paths {
         }
         BlockPos pos = w.target.pos();
         if (worker == null) {
-            for (Villager v : level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(64, 24, 64), v -> free(level, v, w))) {
+            for (Villager v : level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(64, 24, 64), Membership.mine(level, bell, v -> free(level, v, w)))) {
                 boolean mason = v.getVillagerData().getProfession() == VillagerProfession.MASON;
                 boolean bestMason = worker != null && worker.getVillagerData().getProfession() == VillagerProfession.MASON;
                 if (worker == null || mason && !bestMason

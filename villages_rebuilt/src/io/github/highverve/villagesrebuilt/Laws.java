@@ -283,8 +283,7 @@ final class Laws {
     }
 
     static List<Villager> folk(ServerLevel level, BlockPos bell) {
-        BlockPos main = Crimes.main(level, bell);
-        return level.getEntitiesOfClass(Villager.class, new AABB(main).inflate(64, 24, 64), v -> v.isAlive() && !v.isBaby());
+        return Membership.folk(level, bell, false); // its own people, not a neighbor village's
     }
 
     // ---------------------------------------------------------------- tick

@@ -62,8 +62,10 @@ final class Elder {
     private static Villager oldest(ServerLevel level, BlockPos bell, UUID except) {
         Villager best = null;
         int bestAge = -1;
-        for (Villager v : level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(64, 24, 64),
-                o -> o.isAlive() && !o.isBaby() && !o.getUUID().equals(except))) {
+        for (Villager v : Membership.folk(level, bell, false)) {
+            if (v.getUUID().equals(except)) {
+                continue;
+            }
             int a = age(v);
             if (a > bestAge || a == bestAge && v.getUUID().compareTo(best.getUUID()) < 0) {
                 best = v;

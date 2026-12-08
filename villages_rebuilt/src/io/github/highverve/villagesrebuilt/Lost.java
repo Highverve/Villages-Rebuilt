@@ -90,7 +90,7 @@ final class Lost {
 
     private static void lose(ServerLevel level, BlockPos bell, long day) {
         List<Villager> folk = level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(48, 16, 48),
-                v -> v.isAlive() && !v.isBaby());
+                Membership.mine(level, bell, v -> v.isAlive() && !v.isBaby()));
         if (folk.isEmpty()) {
             return;
         }

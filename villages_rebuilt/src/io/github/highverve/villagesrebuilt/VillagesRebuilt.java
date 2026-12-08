@@ -94,6 +94,8 @@ public final class VillagesRebuilt {
                 Homes::onWake);
         bus.addListener(EventPriority.NORMAL, false, net.neoforged.neoforge.event.entity.living.BabyEntitySpawnEvent.class,
                 Family::onBaby);
+        bus.addListener(EventPriority.NORMAL, false, net.neoforged.neoforge.event.entity.living.BabyEntitySpawnEvent.class,
+                Membership::onBaby);
         bus.addListener(EventPriority.HIGHEST, false, net.neoforged.neoforge.event.entity.EntityJoinLevelEvent.class,
                 Migrate::onJoin);
         bus.addListener(EventPriority.NORMAL, false, net.neoforged.neoforge.event.entity.EntityJoinLevelEvent.class,
