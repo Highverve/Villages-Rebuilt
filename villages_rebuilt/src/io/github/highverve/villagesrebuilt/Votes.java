@@ -243,7 +243,7 @@ final class Votes {
             case "banish" -> "banish";
             case "demote" -> "demote";
             case "elect" -> "elect an Elder";
-            case "title" -> "give titles";
+            case "title", "ptitle" -> "give titles";
             case "pardon" -> "pardon prisoners";
             case "target" -> "add targets";
             case "targets" -> "set the targets";
@@ -315,6 +315,7 @@ final class Votes {
             case "banish" -> -20;
             case "rename" -> -15; // folk are fond of the name they have
             case "title" -> 5;
+            case "ptitle" -> 0; // a newcomer running part of the village: it rests on how they're thought of
             case "pardon" -> Jails.pardonNeed(level, bell, it.subject);
             case "target" -> Targets.voteNeed(level, bell, it.arg, true);
             case "untarget" -> Targets.voteNeed(level, bell, it.arg, false);
@@ -365,6 +366,10 @@ final class Votes {
                 }
                 int b = bond(v, mob(level, it.subject));
                 s += it.kind.equals("banish") ? (b > 0 ? -40 : b < 0 ? 20 : 0) : (b > 0 ? 15 : b < 0 ? -15 : 0);
+            }
+            case "ptitle" -> {
+                ServerPlayer sub = player(level, it.subject);
+                s += (sub == null ? 0 : Regard.get(v, sub)) * 0.6 - 5;
             }
             case "demote", "elect" -> {
                 ServerPlayer sub = player(level, it.subject);
@@ -444,6 +449,12 @@ final class Votes {
             case "rename" -> Standing.rename(level, bell, it.arg, "by a vote " + pr.byName + " called");
             case "demote" -> Rank.demote(level, bell, it.subject);
             case "elect" -> Rank.elect(level, bell, it.subject, it.subjectName);
+            case "ptitle" -> {
+                ServerPlayer p = player(level, it.subject);
+                if (p != null) {
+                    Roles.grantVoted(level, bell, it.arg, p);
+                }
+            }
             case "pardon" -> Jails.pardon(level, bell, it.subject);
             case "target", "untarget" -> Targets.apply(level, bell, it.arg, it.kind.equals("target"));
             case "targets" -> Targets.applyList(level, bell, it.arg);
@@ -1358,7 +1369,7 @@ final class Votes {
         out.add(new Net.Row("Propose a New Name", "Now " + Standing.placeName(level, bell), List.of("minecraft:name_tag"),
                 "Propose", "goto:" + Ledger.PROPOSE_NAME));
         // anyone who may call a vote may propose these; the Elder may refuse to put them to the village
-        out.add(new Net.Row("Propose a Title", "Put a villager forward for one of the village's titles",
+        out.add(new Net.Row("Propose a Title", "Put yourself or a villager forward for one of the village's titles",
                 List.of("minecraft:golden_helmet"), "Propose", "goto:" + Ledger.PROPOSE_TITLE));
         out.add(new Net.Row("Banish a Villager", "Send someone away from the village for good", List.of("minecraft:barrier"),
                 "Propose", "goto:" + Ledger.PROPOSE_BANISH));
@@ -1447,6 +1458,10 @@ final class Votes {
         String role = titlePick(p);
         List<Net.Row> out = new ArrayList<>();
         out.add(new Net.Row(Net.CENTER, "Who should be the " + Roles.name(role) + "?", List.of(Roles.icon(role)), "", ""));
+        String held = Roles.holder(level, bell, role);
+        String why = held != null ? Net.TIP + held + " holds it now" : Roles.selfProposable(level, bell, p);
+        out.add(new Net.Row("Yourself", "Run this part of the village yourself, if the village agrees",
+                List.of("minecraft:player_head"), "Propose", why != null ? why : "vote:add:ptitle:" + role));
         out.addAll(Roles.folkRows(level, bell, p, true, "Propose", "vote:add:title:" + role + ":"));
         return out;
     }
@@ -1630,6 +1645,14 @@ final class Votes {
                 if (m != null) {
                     String n = m.getName().getString();
                     it = item("title", t[0], m.getUUID().toString(), n, "Make " + n + " the " + Roles.name(t[0]));
+                }
+            }
+            case "ptitle" -> {
+                String role = a.length > 1 ? a[1] : "";
+                if (Roles.list().stream().anyMatch(r -> r[0].equals(role)) && Roles.holder(level, bell, role) == null
+                        && Roles.selfProposable(level, bell, p) == null) {
+                    String n = p.getName().getString();
+                    it = item("ptitle", role, p.getUUID().toString(), n, "Make " + n + " the " + Roles.name(role));
                 }
             }
             case "banish" -> {

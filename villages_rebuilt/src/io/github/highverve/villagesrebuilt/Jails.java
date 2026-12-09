@@ -317,20 +317,34 @@ final class Jails {
     }
 
     /** Most blocks a cell may clear (plants, a tree's trunk and leaves, a hump of earth) to fit. */
-    private static final int CLEAR_MAX = 8;
+    private static final int CLEAR_MAX = 16;
 
     /** Why spots were turned down, for the log when none fits: unloaded, palisade, footprint, overhead, slope, border, taken. */
     private static final int[] WHY = new int[7];
+    /** The ground blocks turned down as not natural, by id (the log names the commonest when no spot is found). */
+    private static final Map<String, Integer> NOT_GROUND = new HashMap<>();
+    /** The blocks overhead that turned spots down (or "too much to dig"), for the same log line. */
+    private static final Map<String, Integer> OVERHEAD = new HashMap<>();
+    /** The built blocks round about that turned spots down, for the same log line. */
+    private static final Map<String, Integer> BORDER = new HashMap<>();
     private static final Set<String> TOLD_NO_SITE = new HashSet<>();
 
     /** Something built at the top of the ground here: a wall, fence, workstation, or a block standing on it. */
     private static boolean built(ServerLevel level, BlockPos g, BlockState gs) {
         if (gs.hasBlockEntity() || gs.is(BlockTags.FENCES) || gs.is(BlockTags.WALLS) || gs.is(BlockTags.FENCE_GATES)
-                || !gs.isCollisionShapeFullBlock(level, g) && !gs.is(BlockTags.LOGS)) {
+                || !gs.isCollisionShapeFullBlock(level, g) && !gs.is(BlockTags.LOGS) && !Palisades.terrainSlab(gs)) {
+            BORDER.merge(BuiltInRegistries.BLOCK.getKey(gs.getBlock()).toString(), 1, Integer::sum);
             return true;
         }
-        BlockState up = level.getBlockState(g.above());
-        return !open(up) && !soft(up);
+        BlockPos u = g.above();
+        BlockState up = level.getBlockState(u);
+        // grass, ferns and flowers of any mod (nothing to bump into), or a slab of Terrain Slabs, are the wild
+        if (open(up) || soft(up) || Palisades.terrainSlab(up) || up.getCollisionShape(level, u).isEmpty()
+                && !up.hasBlockEntity() && up.getFluidState().isEmpty()) {
+            return false;
+        }
+        BORDER.merge(BuiltInRegistries.BLOCK.getKey(up.getBlock()).toString() + " on top", 1, Integer::sum);
+        return true;
     }
 
     /** What a cell may clear away: plants, trees, snow, natural earth and stone. */
@@ -367,16 +381,26 @@ final class Jails {
             for (int z = oz; z < oz + 4; z++) {
                 BlockPos g = Builds.groundAtPublic(level, x, z);
                 BlockState gs = level.getBlockState(g);
-                if (!gs.getFluidState().isEmpty() || !ground(gs) || Builds.isRoad(level, g) || Builds.inside(level, g)
+                if (Palisades.terrainSlab(gs)) {
+                    g = g.below(); // Terrain Slabs' smoothing: the ground is under it (the cell's floor replaces it)
+                    gs = level.getBlockState(g);
+                }
+                // vanilla ground, or any mod's natural stone, dirt or sand (as houses allow)
+                boolean natural = ground(gs) || Builds.groundOk(level, g, gs);
+                if (!gs.getFluidState().isEmpty() || !natural || Builds.isRoad(level, g) || Builds.inside(level, g)
                         || Palisades.colY(level, main, x, z) != Integer.MIN_VALUE) {
                     WHY[2]++;
+                    String why = !gs.getFluidState().isEmpty() ? "water" : !natural
+                            ? BuiltInRegistries.BLOCK.getKey(gs.getBlock()).toString() : Builds.isRoad(level, g) ? "road"
+                            : Builds.inside(level, g) ? "building" : "palisade";
+                    NOT_GROUND.merge(why, 1, Integer::sum);
                     return null;
                 }
                 lo = Math.min(lo, g.getY());
                 hi = Math.max(hi, g.getY());
             }
         }
-        if (hi - lo > 2 || Math.abs(hi - main.getY()) > 12) {
+        if (hi - lo > 4 || Math.abs(hi - main.getY()) > 20) {
             WHY[4]++;
             return null;
         }
@@ -389,12 +413,21 @@ final class Jails {
                     if (s.isAir() || s.is(BlockTags.REPLACEABLE)) {
                         continue;
                     }
-                    if (!soft(s) || s.hasBlockEntity() || !s.getFluidState().isEmpty()) {
+                    BlockPos at = new BlockPos(x, y, z);
+                    if (s.getCollisionShape(level, at).isEmpty() && !s.hasBlockEntity() && s.getFluidState().isEmpty()) {
+                        continue; // grass, ferns and flowers of any mod: cut away
+                    }
+                    if (!soft(s) && !Builds.groundOk(level, at, s) && !Palisades.terrainSlab(s) || s.hasBlockEntity()
+                            || !s.getFluidState().isEmpty()) {
                         WHY[3]++;
+                        OVERHEAD.merge(BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString(), 1, Integer::sum);
                         return null; // something built overhead
                     }
-                    if (!open(s) && ++clear > CLEAR_MAX) {
+                    // leaves and vines are cut away freely (a jungle canopy); logs, earth and stone are dug, a few
+                    boolean leafy = s.is(BlockTags.LEAVES) || s.is(Blocks.VINE) || s.is(Blocks.MOSS_CARPET);
+                    if (!open(s) && !leafy && ++clear > CLEAR_MAX) {
                         WHY[3]++;
+                        OVERHEAD.merge("too much to dig", 1, Integer::sum);
                         return null;
                     }
                 }
@@ -413,8 +446,16 @@ final class Jails {
                     continue;
                 }
                 BlockState gs = level.getBlockState(g);
-                if (Math.abs(g.getY() - y0) > 2 || !gs.getFluidState().isEmpty() && g.getY() >= y0 || gs.is(Blocks.FARMLAND)
-                        || Builds.inside(level, g) || built(level, g, gs)) {
+                if (Palisades.terrainSlab(gs)) {
+                    g = g.below();
+                    gs = level.getBlockState(g);
+                }
+                String why = Math.abs(g.getY() - y0) > 3 ? "uneven ground" : !gs.getFluidState().isEmpty() && g.getY() >= y0
+                        ? "water" : gs.is(Blocks.FARMLAND) ? "farmland" : Builds.inside(level, g) ? "a building" : null;
+                if (why != null) {
+                    BORDER.merge(why, 1, Integer::sum);
+                }
+                if (why != null || built(level, g, gs)) {
                     WHY[5]++;
                     return null;
                 }
@@ -527,6 +568,9 @@ final class Jails {
         int reach = wall != null && wall.wallR > 0 ? Math.max(42, Math.min(60, wall.wallR - 7)) : 42;
         String mat = cellBlock(level, main);
         java.util.Arrays.fill(WHY, 0);
+        NOT_GROUND.clear();
+        OVERHEAD.clear();
+        BORDER.clear();
         List<Builds.Build> ordered = Builds.cellOrders(level, main);
         List<Cell> taken = new ArrayList<>(b.cells);
         for (Builds.Build o : ordered) {
@@ -565,7 +609,13 @@ final class Jails {
             if (ordered.isEmpty() && TOLD_NO_SITE.add(Builds.vkey(level, main))) {
                 VillagesRebuilt.LOG.info("[villages_rebuilt] No spot for a jail cell yet in {} (18-{} blocks out). Turned down for:"
                         + " unloaded {}, palisade {}, footprint not natural ground {}, overhead {}, slope {}, border built on {},"
-                        + " too near a cell {}", place, reach, WHY[0], WHY[1], WHY[2], WHY[3], WHY[4], WHY[5], WHY[6]);
+                        + " too near a cell {}. Footprints turned down for: {}; overhead: {}; border: {}", place, reach, WHY[0], WHY[1], WHY[2], WHY[3],
+                        WHY[4], WHY[5], WHY[6], NOT_GROUND.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
+                                .limit(5).map(en -> en.getKey() + " " + en.getValue()).toList(),
+                        OVERHEAD.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
+                                .limit(5).map(en -> en.getKey() + " " + en.getValue()).toList(),
+                        BORDER.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
+                                .limit(5).map(en -> en.getKey() + " " + en.getValue()).toList());
             }
             return false;
         }

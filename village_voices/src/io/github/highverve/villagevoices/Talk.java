@@ -445,6 +445,10 @@ final class Talk {
                     + " watchful (warmer if you trust " + you + ").");
         }
         voice.addAll(Voice.notes(mem, you, today));
+        String feel = feeling(target, said, event, snap != null ? snap.status() : null, regard);
+        if (feel != null) {
+            voice.add(feel + " Let it show in how you speak, first of all.");
+        }
         if (!mem.openers.isEmpty()) {
             voice.add("Your last replies began with: " + String.join(", ", mem.openers) + ". Begin this one differently.");
         }
@@ -472,7 +476,14 @@ final class Talk {
             // troubleshooting aid only
         }
         final long day = target.level().getDayTime() / 24000L;
-        Ai.chat(msgs, know != null ? 200 : 150).whenComplete((reply, err) -> mc.execute(() -> {
+        List<String> mine = new ArrayList<>();
+        for (int i = mem.recent.size() - 1; i >= 0 && mine.size() < 4; i--) {
+            Memory.Line l = mem.recent.get(i);
+            if (l.who != null && l.who.equals(mem.name)) {
+                mine.add(l.text);
+            }
+        }
+        chatFresh(msgs, know != null ? 200 : 150, mine).whenComplete((reply, err) -> mc.execute(() -> {
             if (!target.isAlive()) {
                 return;
             }
@@ -976,8 +987,112 @@ final class Talk {
         return before && after;
     }
 
+    private static final java.util.regex.Pattern WARNS = java.util.regex.Pattern.compile(
+            "(?i)\\b(behind you|watch out|look out|run|careful|danger|incoming|duck|zombies?|creepers?|skeletons?|spiders?"
+                    + "|pillagers?|raid|monsters?)\\b");
+    private static final java.util.regex.Pattern WRONGED = java.util.regex.Pattern.compile(
+            "(?i)(get out|in your (home|house)|break part|broke|stole|steal|took .* from|hit you|hurt you|attack|trampl|tell them off)");
+    private static final java.util.regex.Pattern GIFTED = java.util.regex.Pattern.compile(
+            "(?i)(hands you|gives you)(?!.*\\b(refuse|full)\\b)");
+
+    /** How the mob feels right now, from what's happening (one line for the prompt), or null when nothing stands out. */
+    static String feeling(Mob mob, String said, boolean event, String status, int regard) {
+        String s = said == null ? "" : said;
+        if (!event && WARNS.matcher(s).find() && (s.contains("!") || s.toLowerCase(Locale.ROOT).contains("behind"))) {
+            Mob near = null;
+            for (Mob m : mob.level().getEntitiesOfClass(Mob.class, mob.getBoundingBox().inflate(12),
+                    m -> m instanceof Enemy && m.isAlive())) {
+                if (near == null || m.distanceToSqr(mob) < near.distanceToSqr(mob)) {
+                    near = m;
+                }
+            }
+            if (near != null) {
+                double dx = near.getX() - mob.getX(), dz = near.getZ() - mob.getZ();
+                return "The traveler is warning you, and they're right: there really is a "
+                        + near.getType().getDescription().getString() + " " + WorldFacts.roughDistance(Math.sqrt(dx * dx + dz * dz))
+                        + " " + WorldFacts.direction(dx, dz) + " of you! You're frightened: react with alarm (short, urgent,"
+                        + " an exclamation), not facts about it.";
+            }
+            return "The traveler is warning you of danger, but you look around and see nothing there: you're startled,"
+                    + " then relieved, or you suspect they're teasing you.";
+        }
+        float hp = mob.getHealth() / Math.max(1f, mob.getMaxHealth());
+        if (hp < 0.35f) {
+            return "You're hurt and in pain, and scared.";
+        }
+        if (event && WRONGED.matcher(s).find()) {
+            return "You're angry at what they just did: sharp, short words.";
+        }
+        if (event && GIFTED.matcher(s).find()) {
+            return "You're happy and grateful for the gift.";
+        }
+        if (status != null && status.contains("you're grieving")) {
+            return "You're grieving today: sad and quieter than usual, even in small talk (unless they cheer you up).";
+        }
+        if (regard <= -25) {
+            return "You're wary of them and cold.";
+        }
+        return null;
+    }
+
+    /**
+     * A reply that doesn't just say again what the mob said lately (small models copy their own last line). Sentences
+     * already said are dropped; if that leaves nothing, the model is asked once more for something new.
+     */
+    static java.util.concurrent.CompletableFuture<String> chatFresh(List<Ai.Msg> msgs, int max, List<String> mine) {
+        return Ai.chat(msgs, max).thenCompose(r -> {
+            if (r == null || mine.isEmpty()) {
+                return java.util.concurrent.CompletableFuture.completedFuture(r);
+            }
+            String kept = dropRepeats(r, mine);
+            if (!Life.strip(kept).isBlank()) {
+                if (!kept.equals(r)) {
+                    VillageVoices.LOG.info("[village_voices] dropped a repeated line: \"{}\"", Life.strip(r));
+                }
+                return java.util.concurrent.CompletableFuture.completedFuture(kept);
+            }
+            VillageVoices.LOG.info("[village_voices] reply only repeated itself; asking again: \"{}\"", Life.strip(r));
+            List<Ai.Msg> again = new ArrayList<>(msgs);
+            again.add(new Ai.Msg("assistant", r));
+            again.add(new Ai.Msg("user", "(You already said that, word for word. Answer what they just said instead,"
+                    + " in new words; don't repeat anything you said before.)"));
+            return Ai.chat(again, max).thenApply(r2 -> {
+                String k2 = r2 == null ? null : dropRepeats(r2, mine);
+                return k2 == null || Life.strip(k2).isBlank() ? r2 : k2;
+            });
+        });
+    }
+
+    /** The reply without the sentences the mob already said in its recent lines (its tags are kept). */
+    static String dropRepeats(String reply, List<String> mine) {
+        List<String> said = new ArrayList<>();
+        for (String m : mine) {
+            said.add(norm(m));
+        }
+        StringBuilder out = new StringBuilder();
+        java.util.regex.Matcher m = SENTENCE.matcher(reply);
+        while (m.find()) {
+            String sent = m.group();
+            String n = norm(sent.replaceAll("\\[[^\\]]*\\]", ""));
+            boolean repeat = n.length() >= 12 && said.stream().anyMatch(x -> x.contains(n));
+            if (!repeat) {
+                out.append(sent);
+            }
+        }
+        return out.toString().trim();
+    }
+
+    private static final java.util.regex.Pattern SENTENCE = java.util.regex.Pattern.compile("[^.!?…]+[.!?…]*\\s*");
+
+    private static String norm(String s) {
+        return s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", "").replaceAll("\\s+", " ").trim();
+    }
+
     /** Facts block for anything the player asked about, or null. */
     static String knowledgeBlock(String said) {
+        if (!asksAbout(said)) {
+            return null; // a gift, a reaction or a passing mention: no lecture on what the thing is
+        }
         List<String> k = Knowledge.lookup(said);
         if (k.isEmpty()) {
             return null;
@@ -986,6 +1101,14 @@ final class Talk {
                 + "answer helpfully in character, in up to 3 sentences, giving the most useful specifics from these "
                 + "facts (where it lives or is found, how dangerous it is, what it drops or how it is made):\n- "
                 + String.join("\n- ", k);
+    }
+
+    private static final java.util.regex.Pattern ASKS = java.util.regex.Pattern.compile(
+            "(?i)\\?|\\b(what|where|how|which|why|who|tell me|know about|heard of|seen any|ever seen|explain|describe)\\b");
+
+    /** The player's own words asking something (not a bracketed event, not a passing mention). */
+    static boolean asksAbout(String said) {
+        return said != null && !said.trim().startsWith("(") && ASKS.matcher(said).find();
     }
 
     static String clean(String raw, Persona p, boolean longer) {

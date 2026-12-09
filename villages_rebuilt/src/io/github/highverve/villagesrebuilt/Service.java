@@ -193,6 +193,22 @@ final class Service {
     /** Handing over the goods (sneak + right-click the villager). True when taken. */
     static boolean deliver(Mob mob, ServerPlayer p, ItemStack held) {
         Task t = of(p);
+        if (t == null && LifeSettings.get().communityService && mob.level() instanceof ServerLevel sl) {
+            // a guard named today's task but never assigned it: bringing just that still counts
+            BlockPos bell = Crimes.anchor(sl, mob.blockPosition(), 96, p.getUUID(), false);
+            LifeState.Crime c = bell == null ? null : Crimes.rec(sl, bell, p.getUUID(), false);
+            Task today = bell == null ? null : pick(sl, bell, p);
+            if (today != null && today.kind.equals("deliver") && today.target.equals(mob.getUUID().toString())
+                    && BuiltInRegistries.ITEM.getKey(held.getItem()).toString().equals(today.item)
+                    && (c != null && c.fine > 0 || Repairs.owed(sl, mob.blockPosition(), p) > 0)) {
+                today.assigned = sl.getGameTime();
+                LifeState.data.service.put(today.player, today);
+                LifeState.save();
+                VillagesRebuilt.LOG.info("[villages_rebuilt] {} brought today's community service unasked: {}",
+                        p.getName().getString(), describe(today));
+                t = today;
+            }
+        }
         if (t == null || !t.kind.equals("deliver") || !t.target.equals(mob.getUUID().toString())
                 || !BuiltInRegistries.ITEM.getKey(held.getItem()).toString().equals(t.item)
                 || !(mob.level() instanceof ServerLevel level)) {

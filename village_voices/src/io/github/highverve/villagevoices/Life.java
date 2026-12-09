@@ -332,6 +332,8 @@ final class Life {
     private static final Pattern OFFERS_HELP = Pattern.compile(
             "(?i)\\b(can|could|may)\\s+i\\s+help\\b|\\bi'?ll\\s+(help|take|bring|carry)\\b|\\bi\\s+can\\s+(help|take|bring|carry)\\b"
                     + "|\\blet\\s+me\\s+(help|take|bring)\\b|\\bhow\\s+can\\s+i\\s+help\\b");
+    private static final Pattern ASKS_SERVICE = Pattern.compile(
+            "(?i)\\b(community\\s+service|work\\s+(it|that|this|the\\s+fine|my\\s+fine)?\\s*off|do\\s+(some\\s+)?service|do\\s+(some\\s+)?work\\s+(for|instead))");
     private static final Pattern ASKS_LOAN =Pattern.compile("(?i)\\b(lend|loan|borrow|spot\\s+me|front\\s+me)");
     private static final Pattern ASKS_TITLE = Pattern.compile(
             "(?i)\\b(make|name|appoint|choose)\\s+me\\b|\\b(i'?d|i\\s+would)\\s+(like|love)\\b|\\bi\\s+want\\b"
@@ -376,6 +378,12 @@ final class Life {
         if (status != null && status.contains("a remedy to take") && !has(acts, "REMEDY") && !refuses
                 && OFFERS_HELP.matcher(said).find()) {
             acts.add(new Action("REMEDY", ""));
+        }
+        // asked to work off a fine and the guard named the work, but forgot the tag: assign it all the same
+        if (guard && status != null && status.contains("[SERVICE]") && !has(acts, "SERVICE") && !refuses
+                && ASKS_SERVICE.matcher(said).find()) {
+            VillageVoices.LOG.info("[village_voices] added SERVICE (asked for it): \"{}\"", said);
+            acts.add(new Action("SERVICE", ""));
         }
         // [GUIDE] only when they asked to be led (or said yes); "follow me" means follow
         if (has(acts, "GUIDE") && (guard || child || !ASKS_LEAD.matcher(said).find() || wantsFollow

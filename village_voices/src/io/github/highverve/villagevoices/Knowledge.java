@@ -356,8 +356,15 @@ final class Knowledge {
             sb.append(", ").append(mod);
         }
         sb.append(")");
+        if (VillageVoices.VR && id.getNamespace().equals("villages_rebuilt")) {
+            String f = io.github.highverve.villagesrebuilt.VillagesRebuiltApi.itemFact(id.getPath());
+            if (f != null) {
+                return sb.append(": ").append(f).append(".").toString();
+            }
+        }
+        // the game's own recipe first: a modpack's odd recipes (paper from cod) would only mislead
         List<String> madeFrom = null;
-        List<String> uses = new ArrayList<>();
+        boolean vanilla = false;
         for (RecipeHolder<?> h : srv.getRecipeManager().getRecipes()) {
             ItemStack result;
             try {
@@ -365,41 +372,29 @@ final class Knowledge {
             } catch (Exception e) {
                 continue;
             }
-            if (madeFrom == null && result.is(item)) {
-                List<String> ing = new ArrayList<>();
-                for (Ingredient in : h.value().getIngredients()) {
-                    ItemStack[] opts = in.getItems();
-                    if (opts.length > 0) {
-                        String n = opts[0].getHoverName().getString();
-                        if (!ing.contains(n)) {
-                            ing.add(n);
-                        }
+            boolean own = h.id().getNamespace().equals(id.getNamespace());
+            if (!result.is(item) || vanilla || madeFrom != null && !own) {
+                continue;
+            }
+            List<String> ing = new ArrayList<>();
+            for (Ingredient in : h.value().getIngredients()) {
+                ItemStack[] opts = in.getItems();
+                if (opts.length > 0) {
+                    String n = opts[0].getHoverName().getString();
+                    if (!ing.contains(n)) {
+                        ing.add(n);
                     }
-                }
-                if (!ing.isEmpty()) {
-                    madeFrom = ing;
                 }
             }
-            if (uses.size() < 5 && !result.isEmpty() && !result.is(item)) {
-                for (Ingredient in : h.value().getIngredients()) {
-                    if (in.test(new ItemStack(item))) {
-                        String n = result.getHoverName().getString();
-                        if (!uses.contains(n)) {
-                            uses.add(n);
-                        }
-                        break;
-                    }
-                }
+            if (!ing.isEmpty()) {
+                madeFrom = ing;
+                vanilla = own;
             }
         }
         if (madeFrom != null) {
             sb.append(": made from ").append(String.join(", ", madeFrom.subList(0, Math.min(6, madeFrom.size()))));
-        }
-        if (!uses.isEmpty()) {
-            sb.append(madeFrom != null ? "; " : ": ").append("used to make ").append(String.join(", ", uses));
-        }
-        if (madeFrom == null && uses.isEmpty()) {
-            sb.append(": not crafted; found, dropped or traded");
+        } else {
+            sb.append(": not crafted; you're not sure where it comes from");
         }
         return sb.append(".").toString();
     }

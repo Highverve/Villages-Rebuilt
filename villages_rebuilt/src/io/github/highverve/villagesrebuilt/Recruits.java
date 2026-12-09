@@ -78,6 +78,8 @@ final class Recruits {
         /** Paid by an Elder out of the treasury (refunds go back there). */
         boolean treasury;
         long due, stageAt;
+        /** When the golem's builder was last moved to the yard (game time). */
+        long movedAt;
         /** Who's walking in (or, for a golem, the villager building it); a second for livestock. */
         String entity = "", entity2 = "";
     }
@@ -1313,6 +1315,22 @@ final class Recruits {
         return null;
     }
 
+    /** Where the golem's builder stands: solid ground with room, beside the golem's spot (the spot itself if none). */
+    private static BlockPos standBy(ServerLevel level, BlockPos at) {
+        for (int[] d : new int[][] {{0, 2}, {2, 0}, {0, -2}, {-2, 0}, {2, 2}, {-2, 2}, {2, -2}, {-2, -2}}) {
+            for (int dy : new int[] {0, 1, -1, 2, -2}) {
+                BlockPos feet = at.offset(d[0], dy, d[1]);
+                if (level.getBlockState(feet.below()).isFaceSturdy(level, feet.below(), Direction.UP)
+                        && level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()
+                        && level.getBlockState(feet.above()).getCollisionShape(level, feet.above()).isEmpty()
+                        && level.getFluidState(feet).isEmpty()) {
+                    return feet;
+                }
+            }
+        }
+        return at;
+    }
+
     /** The blocks of a vanilla golem, bottom up; the carved pumpkin last (it wakes the golem). */
     private static List<BlockPos> pattern(String id, BlockPos at) {
         if (id.equals("minecraft:snow_golem")) {
@@ -1374,11 +1392,17 @@ final class Recruits {
         }
         String[] c = o.entity2.split(",");
         BlockPos at = new BlockPos(Integer.parseInt(c[0]), Integer.parseInt(c[1]), Integer.parseInt(c[2]));
-        BlockPos stand = at.offset(0, 0, 2);
+        BlockPos stand = standBy(level, at);
         Builds.keepFor(level, v, stand, at.above(), 200);
-        if (v.distanceToSqr(stand.getCenter()) > 9) {
-            if (now - o.stageAt > 1200) {
-                v.teleportTo(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5); // can't get there: they find a way
+        double hx = v.getX() - (at.getX() + 0.5), hz = v.getZ() - (at.getZ() + 0.5);
+        boolean there = hx * hx + hz * hz <= 16 && Math.abs(v.getY() - at.getY()) <= 4; // within reach of the work
+        if (!there) {
+            if (now - o.stageAt > 1200 && now - o.movedAt > 600) {
+                // can't get there: they find a way (once in a while, never over and over)
+                o.movedAt = now;
+                v.teleportTo(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5);
+                VillagesRebuilt.LOG.info("[villages_rebuilt] {} couldn't reach the golem yard; moved to {}", v.getName().getString(),
+                        stand.toShortString());
             }
             return false;
         }

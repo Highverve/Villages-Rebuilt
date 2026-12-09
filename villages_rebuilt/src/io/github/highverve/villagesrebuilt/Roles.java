@@ -309,6 +309,37 @@ final class Roles {
         return null;
     }
 
+    /**
+     * May this player put themselves forward for a title by vote: a resident, in fair standing, who's never killed
+     * here. Null if so, else a disabled button's reason.
+     */
+    static String selfProposable(ServerLevel level, BlockPos bell, Player p) {
+        if (!Rank.atLeast(level, bell, p, Rank.RESIDENT)) {
+            return Net.TIP + "Only residents can hold a title";
+        }
+        if (Crimes.everKilled(level, bell, p)) {
+            return Net.TIP + "The village won't trust a killer with it";
+        }
+        if (Crimes.villageRegard(level, bell, p) < -10) {
+            return Net.TIP + "Your standing here is too low";
+        }
+        return null;
+    }
+
+    /** A vote made this player a title-holder (if it's still free). */
+    static void grantVoted(ServerLevel level, BlockPos bell, String role, ServerPlayer p) {
+        Book b = book(level, bell);
+        if (b.held.containsKey(role)) {
+            return;
+        }
+        Holder h = of(p);
+        b.held.put(role, h);
+        LifeState.save();
+        Treasury.note(level, bell, "The village voted " + h.name + " the " + name(role));
+        Works.say(p, "The village makes you the " + Msg.g(name(role)) + " of " + Standing.placeName(level, bell) + ".",
+                ChatFormatting.GOLD);
+    }
+
     /** The Ledger's pages with every button this player may not use turned off, saying who may. */
     static List<Net.Page> gate(ServerLevel level, BlockPos bell, Player p, List<Net.Page> pages) {
         List<Net.Page> out = new ArrayList<>();

@@ -169,6 +169,26 @@ public final class VillagesRebuiltApi {
     }
 
     /** A guard assigns community service. Null, or: cannot, nothing_owed. */
+    /** What a villager knows of one of this mod's items (by its id path), or null. Said as a fact, after its name. */
+    public static String itemFact(String path) {
+        return switch (path) {
+            case "village_hammer" -> "made by the village and sold by the village Elder, for helping villagers build";
+            case "palisade_tool" -> "made by the village and sold by the village Elder, for laying out a palisade wall";
+            case "deconstruction_tool" -> "made by the village and sold by the village Elder, for marking blocks for the"
+                    + " builders to take down";
+            case "village_charter" -> "sold by a village Elder to someone the village trusts greatly, for founding a new"
+                    + " village";
+            case "builders_stake" -> "sold by the village Elder, for marking where the builders put up a new house; the"
+                    + " house is the buyer's";
+            case "pathway_tool" -> "handed out at the village bell, for marking paths for the builders";
+            case "rallying_tool" -> "handed out at the village bell, for marking where newcomers, livestock and golems go";
+            case "aux_marker", "aux_builder" -> "handed out at the village bell, for copying a building for the builders";
+            case "supplies_key", "expedition_key", "treasury_key" -> "a key to one of the village's chests; raiders"
+                    + " carry them off, and the Elder buys them back";
+            default -> null;
+        };
+    }
+
     /**
      * "@Guard pay|service|jail": 1 pay, 2 community service, 3 jail, 0 if the words after the name aren't one of those.
      * Village Voices passes these to the server (/villagesrebuilt fine) rather than to the model.

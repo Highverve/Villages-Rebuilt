@@ -1454,6 +1454,14 @@ final class Works {
             Settlements.offerCharter(level, v, sp); // for whoever's opening the trades, by their standing
             Builds.offerStakes(level, v, sp);
         }
+        // a jobless Elder: Minecraft would close the trades at once, so the Elder's tools open on their own
+        if (v.getVillagerData().getProfession() == net.minecraft.world.entity.npc.VillagerProfession.NONE
+                && !e.getEntity().isShiftKeyDown() && !v.getOffers().isEmpty() && !v.isSleeping()
+                && !e.getItemStack().is(Items.NAME_TAG) && !e.getItemStack().is(Items.LEAD) && v.getTradingPlayer() == null) {
+            e.setCanceled(true);
+            e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+            ElderShop.open(v, e.getEntity());
+        }
     }
 
     // ---------------------------------------------------------------- the Ledger

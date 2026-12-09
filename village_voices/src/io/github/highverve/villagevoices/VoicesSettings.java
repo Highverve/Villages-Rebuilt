@@ -60,7 +60,7 @@ public final class VoicesSettings {
     public boolean chatterChatLog = true;
 
     /**
-     * Writes config/action_text/start-ai.ps1 (if missing): starts LM Studio's server and loads Qwen3 8B on the CPU
+     * Writes config/village_voices/start-ai.ps1 (if missing): starts LM Studio's server and loads Qwen3 8B on the CPU
      * only (so it never fights Minecraft for the GPU) as "action-text", at below-normal priority.
      */
     private static String writeStartScript() {

@@ -195,6 +195,17 @@ final class Ledger {
         return out;
     }
 
+    /** The day's lines by name, the same one once ("2 votes at 3pm" for two proposals at the bell). */
+    private static List<String> merged(List<String[]> lines) {
+        Map<String, Integer> n = new java.util.LinkedHashMap<>();
+        for (String[] x : lines) {
+            n.merge(x[0], 1, Integer::sum);
+        }
+        List<String> out = new ArrayList<>();
+        n.forEach((k, c) -> out.add(c > 1 && k.startsWith("Vote at ") ? c + " votes at " + k.substring(8) : k));
+        return out;
+    }
+
     static void show(ServerLevel level, BlockPos bell, ServerPlayer p, int page) {
         Elder.elderName(level, bell); // checks the elder is still around (a new one if they've wandered off)
         int r = radius(level, bell);
@@ -214,8 +225,7 @@ final class Ledger {
                 : elderName), elderId != null ? "A player" : "The village's eldest", List.of("minecraft:golden_helmet"), "", ""));
         List<String[]> today = days(level, bell, 0).getOrDefault(level.getDayTime() / 24000L, List.of());
         over.add(new Net.Row(today.isEmpty() ? "Today: an ordinary day" : "Today: " + today.get(0)[0],
-                today.isEmpty() ? "" : today.size() > 1 ? String.join(" · ", today.subList(1, today.size()).stream()
-                        .map(x -> x[0]).toList()) : today.get(0)[1], List.of("minecraft:clock"), "", ""));
+                today.isEmpty() ? "" : today.size() > 1 ? String.join(" · ", merged(today.subList(1, today.size()))) : today.get(0)[1], List.of("minecraft:clock"), "", ""));
         over.add(new Net.Row("Population: " + (folk.size() + guards.size()), folk.size() + " villagers" + (kids > 0
                 ? " (" + kids + (kids == 1 ? " child)" : " children)") : "") + ", " + guards.size()
                 + (guards.size() == 1 ? " guard" : " guards") + (golems > 0 ? ", " + golems + (golems == 1 ? " golem" : " golems") : "")));
