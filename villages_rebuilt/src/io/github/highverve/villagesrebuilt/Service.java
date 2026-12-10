@@ -97,8 +97,28 @@ final class Service {
         };
     }
 
+    /** The player's task as the guard says it, in the talk box ("Bring 3 Iron Ingot to Marylin..."), or null. */
+    static String spoken(Player p) {
+        Task t = of(p);
+        if (t == null) {
+            return null;
+        }
+        return switch (t.kind) {
+            case "deliver" -> "Bring " + t.need + " " + new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(t.item)))
+                    .getHoverName().getString() + " to " + t.targetName + ". Hand it to them, and we're square.";
+            case "farm" -> "Harvest and replant " + t.need + " crops in our fields. Then we're square.";
+            case "light" -> "Light up " + t.need + " dark spots around the village. Torches or lanterns will do.";
+            default -> "Kill " + t.need + " monsters in or around the village. That'll square it.";
+        };
+    }
+
     /** [SERVICE] from a guard: assign today's task. Null, or: nothing_owed, cannot. */
     static String assign(Mob guard, ServerPlayer p) {
+        return assign(guard, p, true);
+    }
+
+    /** As above; {@code tell} false when the guard says it themselves (in the talk box). */
+    static String assign(Mob guard, ServerPlayer p, boolean tell) {
         if (!LifeSettings.get().communityService || !GuardCompat.isGuard(guard)
                 || !(guard.level() instanceof ServerLevel level)) {
             return "cannot";
@@ -118,7 +138,9 @@ final class Service {
             VillagesRebuilt.LOG.info("[villages_rebuilt] {} gave {} community service: {}", guard.getName().getString(),
                     p.getName().getString(), describe(t));
         }
-        p.sendSystemMessage(Msg.of("[[Community service]]: " + describe(t) + "."));
+        if (tell) {
+            p.sendSystemMessage(Msg.of("[[Community service]]: " + describe(t) + "."));
+        }
         return null;
     }
 

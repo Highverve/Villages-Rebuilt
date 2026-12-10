@@ -33,7 +33,9 @@ final class Holds {
     }
 
     static void hold(MinecraftServer srv, UUID mob, UUID target, int ticks) {
-        HOLDS.put(mob, new Hold(target, srv.overworld().getGameTime() + ticks));
+        // a shorter hold doesn't cut a longer one short (a talk box open, and a quick line said)
+        HOLDS.merge(mob, new Hold(target, srv.overworld().getGameTime() + ticks),
+                (old, now) -> old.target().equals(now.target()) && old.until() > now.until() ? old : now);
     }
 
     static void release(MinecraftServer srv, UUID mob) {

@@ -12,7 +12,7 @@ import net.minecraft.network.chat.Component;
  * Pick one of a few options (and fill in a line of text, if asked): a column of buttons, the selected one marked,
  * its description below, then Confirm / Cancel. Escape cancels.
  */
-public class ChoiceScreen extends UiScreen {
+public class VillagesRebuiltChoiceScreen extends UiScreen {
     private static final int PAD = 12, MIN_DETAIL = 3, PLAN_H = 76;
     private final Net.Ask ask;
     private final List<IconButton> buttons = new ArrayList<>();
@@ -25,7 +25,7 @@ public class ChoiceScreen extends UiScreen {
     /** Lines the description gets: room for the longest option's, so it never runs into the buttons below. */
     private int detailLines = MIN_DETAIL;
 
-    public ChoiceScreen(Net.Ask ask) {
+    public VillagesRebuiltChoiceScreen(Net.Ask ask) {
         super(Component.literal(ask.title()));
         this.ask = ask;
         this.selected = ask.selected() == null || ask.selected().isEmpty() ? null : ask.selected();

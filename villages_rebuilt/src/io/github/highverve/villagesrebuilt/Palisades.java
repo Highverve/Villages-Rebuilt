@@ -983,7 +983,7 @@ final class Palisades {
         rename(held, name);
     }
 
-    // ---------------------------------------------------------------- the profile editor (ProfileScreen)
+    // ---------------------------------------------------------------- the profile editor (VillagesRebuiltProfileScreen)
 
     private record Edit(String dim, BlockPos bell) {
     }

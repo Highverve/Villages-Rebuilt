@@ -387,6 +387,23 @@ final class Roles {
         return null;
     }
 
+    /** Where they sit on the Villagers page: the Elder first, then the Advisor, then the other titles in order; 100 for anyone else. */
+    static int order(Mob m) {
+        if (Elder.elderOf(m) != null) {
+            return 0;
+        }
+        String t = titleOf(m);
+        if (t == null) {
+            return 100;
+        }
+        for (int i = 0; i < ROLES.size(); i++) {
+            if (ROLES.get(i).name().equals(t)) {
+                return 1 + i; // the Advisor is first in the list
+            }
+        }
+        return 99;
+    }
+
     /** How much a donation warms this villager: the elder twice, the Advisor half again, a title-holder a quarter. */
     static double weight(ServerLevel level, BlockPos bell, Mob v, Mob elder) {
         if (v == elder) {

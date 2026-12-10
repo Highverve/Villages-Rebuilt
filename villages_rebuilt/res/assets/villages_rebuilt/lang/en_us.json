@@ -1,4 +1,6 @@
 {
+  "key.villages_rebuilt.talk": "Talk to Villager",
+  "key.categories.villages_rebuilt": "Villages: Rebuilt",
   "config.jade.plugin_villages_rebuilt.regard": "Villager regard",
   "item.villages_rebuilt.pathway_tool": "Pathway Spade",
   "item.villages_rebuilt.palisade_tool": "Palisade Framer",

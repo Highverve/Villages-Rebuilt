@@ -35,7 +35,7 @@ import net.minecraft.network.chat.MutableComponent;
  * once in singleplayer and are saved to config/villages_rebuilt/settings.json on Done. The long block lists and the
  * golem price table stay in that file (Open Config Folder).
  */
-public final class SettingsScreen extends Screen {
+public final class VillagesRebuiltSettingsScreen extends Screen {
     /** Remembered while the game runs: whether the fine-tuning shows, and the tab last open. */
     private static boolean advanced;
     private static int lastTab;
@@ -49,10 +49,10 @@ public final class SettingsScreen extends Screen {
     /** Client only: puts this screen behind the Config button in the Mods list. */
     public static void register(net.neoforged.fml.ModContainer container) {
         container.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,
-                (mod, parent) -> new SettingsScreen(parent));
+                (mod, parent) -> new VillagesRebuiltSettingsScreen(parent));
     }
 
-    private SettingsScreen(Screen parent) {
+    private VillagesRebuiltSettingsScreen(Screen parent) {
         super(Component.literal("Villages: Rebuilt Settings"));
         this.parent = parent;
     }
@@ -75,7 +75,7 @@ public final class SettingsScreen extends Screen {
                 .create(0, 0, 100, 20, Component.literal("Advanced"), (b, v) -> {
                     advanced = v;
                     rememberTab();
-                    minecraft.setScreen(new SettingsScreen(parent));
+                    minecraft.setScreen(new VillagesRebuiltSettingsScreen(parent));
                 }));
         footer.addChild(Button.builder(Component.literal("Open Folder"), b -> Util.getPlatform().openPath(LifeSettings.folder()))
                 .width(100).tooltip(Tooltip.create(Component.literal(
@@ -84,7 +84,7 @@ public final class SettingsScreen extends Screen {
         footer.addChild(Button.builder(Component.literal("Reset"), b -> {
             LifeSettings.reset();
             rememberTab();
-            minecraft.setScreen(new SettingsScreen(parent));
+            minecraft.setScreen(new VillagesRebuiltSettingsScreen(parent));
         }).width(100).tooltip(Tooltip.create(Component.literal("Every setting back to how a fresh install has it, the lists too."))).build());
         footer.addChild(Button.builder(Component.literal("Done"), b -> onClose()).width(100).build());
         layout.visitWidgets(w -> {
@@ -133,6 +133,8 @@ public final class SettingsScreen extends Screen {
         t.flag("villagersHeal", "Healing", "Villagers heal: fully overnight in bed, by eating what they carry when badly hurt, and slowly otherwise.");
         t.flag("regardParticles", "Regard Sparkles", "Green sparkles when someone comes to like you more, angry clouds when they like you less.");
         t.flag("bonds", "Friends & Partners", "Villagers have friends, rivals and partners of their own.");
+        t.flag("dialogueRight", "Talk Box on Right", "When talking with a villager, the box sits to their right (otherwise their left).");
+        t.num("dialogueTypeSpeed", "Answer Typing Speed", 20, 400, 10, v -> (int) v + " letters/s", "How fast an answer to a question types out in the talk box (Village Voices).");
         t.flag("socialLife", "Social Life", "Welcome backs, sheltering from rain, the midday meal, villagers trading, friends visiting your home.");
         t.flag("appearance", "Notice Looks", "Villagers notice how you look (on fire, badly hurt, fine armor) and dislike a weapon drawn while you talk.");
         t.flag("homes", "Homes", "A house you own in a village (bought, or built from a stake) is your home: you're a resident there.");
@@ -185,6 +187,8 @@ public final class SettingsScreen extends Screen {
         t.flag("lostItems", "Lost Items", "Villagers now and then lose something outside the village, for you to find and bring back.");
         t.flag("illness", "Illness", "Villagers sometimes fall ill; curing them earns regard. Needs Village Voices (the cleric's remedy is asked for).");
         t.flag("threats", "Threats", "Deaths and monsters near villages are tracked: deaths slow work and newcomers, and the elder may ask you to clear a threat.");
+        t.flag("hordeAlarm", "Horde Alarm", "At night, when enough monsters get inside the walls, the bell sounds: everyone goes indoors and the doors are barricaded until dawn (monsters can't break them).");
+        t.num("hordeSize", "Horde Size", 3, 60, 1, v -> (int) v + " monsters", "How many monsters inside the walls (or the village, with no palisade) sound the horde alarm.");
         t.flag("rumors", "Rumors", "Banishments and killings become rumors other towns have heard.");
         t.flag("expeditions", "Expeditions", "Villages send out expeditions once they're big enough.");
         t.flag("disposal", "Tidying Up", "Villagers pick up what's left lying about the village and put it in the storehouse's Disposal chest.");

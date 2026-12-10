@@ -17,11 +17,11 @@ import net.minecraft.world.item.Items;
  * line under it, small badges after the text, item icons and a button on the right (and an inspect button). A page
  * may have a search bar filtering its rows. Buttons go to the server as actions; the board stays open until its X.
  */
-public class BoardScreen extends UiScreen {
+public class VillagesRebuiltLedgerScreen extends UiScreen {
     private static final int PAD = 10, ROW = 25, ICON = 17, ROW_BUTTON = 50, INSPECT = 20, COLS = 3, GRID_ROWS = 3,
             STRIP = 0x50000000, DARK = 0x60000000, SLOT = 0x45000000, PLAN_H = 84;
     private final Net.Board board;
-    private final BoardScreen parent;
+    private final VillagesRebuiltLedgerScreen parent;
     private int page, scroll, rowsY, listY, perPage, gridY;
     private String search = "";
     private final List<Net.Row> shown = new ArrayList<>();
@@ -34,7 +34,7 @@ public class BoardScreen extends UiScreen {
         return Math.max(ROW_BUTTON, font.width(r.button()) + 16);
     }
 
-    public BoardScreen(Net.Board board, BoardScreen parent) {
+    public VillagesRebuiltLedgerScreen(Net.Board board, VillagesRebuiltLedgerScreen parent) {
         super(Component.literal(board.title()));
         this.board = board;
         this.parent = parent;
@@ -75,7 +75,7 @@ public class BoardScreen extends UiScreen {
     }
 
     /** A board sent again in place of this one: it keeps the search and the page of rows it was on. */
-    void carry(BoardScreen old) {
+    void carry(VillagesRebuiltLedgerScreen old) {
         if (old.board.key().equals(board.key()) && old.page == page && old.board.child() == board.child()) {
             search = old.search;
             scroll = old.scroll;

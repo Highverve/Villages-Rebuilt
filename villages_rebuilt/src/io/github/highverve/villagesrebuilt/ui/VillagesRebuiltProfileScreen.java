@@ -18,7 +18,7 @@ import net.minecraft.world.item.Items;
  * blocks it may be built of on the right (the village's free ones, then what's in Supplies, tinted, with how many),
  * to drag (or click) onto the column; the name, Save and Reset along the bottom.
  */
-public class ProfileScreen extends UiScreen {
+public class VillagesRebuiltProfileScreen extends UiScreen {
     private static final int PAD = 10, CELL = 18, SLOT = 20, LEFT_W = 100, DARK = 0x60000000, SLOT_BG = 0x45000000,
             HOVER = 0x40FFFFFF, PICKED = 0xA0E8C170, STOCK = 0x70B06A20,
             NONE = 0x50202020;
@@ -54,7 +54,7 @@ public class ProfileScreen extends UiScreen {
     private final boolean vote;
     private final int slots;
 
-    public ProfileScreen(Net.Profiles data, Screen parent) {
+    public VillagesRebuiltProfileScreen(Net.Profiles data, Screen parent) {
         super(Component.literal(data.title()));
         this.data = data;
         this.parent = parent;

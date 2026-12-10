@@ -50,6 +50,18 @@ public final class VillageVoices {
         bus.addListener(EventPriority.NORMAL, false, ServerTickEvent.Post.class, WorldFacts::onServerTick);
         if (VR) {
             VillagesRebuiltApi.setListener(Reactions::onEvent);
+            VillagesRebuiltApi.setCatchWords(m -> Voice.ownSound(m.getUUID())); // the talk box's "Hrm." and "Pah!"
+            VillagesRebuiltApi.setAsker(new VillagesRebuiltApi.Asker() { // the talk box's "Talk" reply
+                @Override
+                public boolean available(net.minecraft.world.entity.Mob mob) {
+                    return Ai.enabled() && Persona.talkable(mob);
+                }
+
+                @Override
+                public boolean ask(net.minecraft.world.entity.Mob mob, String said) {
+                    return Talk.ask(mob, said);
+                }
+            });
         }
     }
 }

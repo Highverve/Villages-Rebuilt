@@ -8,7 +8,7 @@ final class ClientUi {
     }
 
     static void open(Net.Ask ask) {
-        Minecraft.getInstance().setScreen(new ChoiceScreen(ask));
+        Minecraft.getInstance().setScreen(new VillagesRebuiltChoiceScreen(ask));
     }
 
     /** villages_rebuilt:profile = 0, 0.5 or 1 for the Palisade Tool's profile 1, 2 or 3 (its model picks the icon). */
@@ -29,6 +29,10 @@ final class ClientUi {
                 net.neoforged.neoforge.client.event.RenderLevelStageEvent.class, ClientUi::onRender);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
                 net.neoforged.neoforge.client.event.RenderGuiEvent.Post.class, ClientUi::drawNotice);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                net.neoforged.neoforge.client.event.RenderLevelStageEvent.class, VillagesRebuiltDialogueScreen::onRenderLevel);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                net.neoforged.neoforge.client.event.ClientTickEvent.Post.class, e -> VillagesRebuiltDialogueScreen.onClientTick());
     }
 
     // ---------------------------------------------------------------- notices over the hotbar
@@ -95,6 +99,8 @@ final class ClientUi {
         if (mc.level == null || !(mc.level.getEntity(s.entity()) instanceof net.minecraft.world.entity.Mob mob)) {
             return;
         }
+        boolean talk = s.text().startsWith("~"); // a talk's parting line: nowhere else to read it without Action Text
+        String said = VillagesRebuiltDialogueScreen.voiced(mob, s.text());
         if (!actionLooked) {
             actionLooked = true;
             try {
@@ -106,10 +112,14 @@ final class ClientUi {
         }
         if (actionSay != null) {
             try {
-                actionSay.invoke(null, mob, io.github.highverve.villagesrebuilt.Msg.local(s.text()));
+                actionSay.invoke(null, mob, io.github.highverve.villagesrebuilt.Msg.local(said));
+                return;
             } catch (ReflectiveOperationException | RuntimeException e) {
                 actionSay = null;
             }
+        }
+        if (talk) {
+            notice(new Net.Notice(mob.getName().getString() + ": " + said, 0xF0F0F0));
         }
     }
 
@@ -120,8 +130,8 @@ final class ClientUi {
             return;
         }
         var mc = net.minecraft.client.Minecraft.getInstance();
-        if (mc.screen instanceof BoardScreen) {
-            BoardScreen.notice(n.text(), n.color());
+        if (mc.screen instanceof VillagesRebuiltLedgerScreen) {
+            VillagesRebuiltLedgerScreen.notice(n.text(), n.color());
         } else {
             hudText = n.text();
             hudColor = n.color();
@@ -207,14 +217,14 @@ final class ClientUi {
 
     static void open(Net.Profiles p) {
         Minecraft mc = Minecraft.getInstance();
-        mc.setScreen(new ProfileScreen(p, mc.screen));
+        mc.setScreen(new VillagesRebuiltProfileScreen(p, mc.screen));
     }
 
     static void open(Net.Board board) {
         Minecraft mc = Minecraft.getInstance();
-        BoardScreen parent = board.child() && mc.screen instanceof BoardScreen b ? b : null;
-        BoardScreen next = new BoardScreen(board, parent);
-        if (mc.screen instanceof BoardScreen old) {
+        VillagesRebuiltLedgerScreen parent = board.child() && mc.screen instanceof VillagesRebuiltLedgerScreen b ? b : null;
+        VillagesRebuiltLedgerScreen next = new VillagesRebuiltLedgerScreen(board, parent);
+        if (mc.screen instanceof VillagesRebuiltLedgerScreen old) {
             next.carry(old);
         }
         mc.setScreen(next);

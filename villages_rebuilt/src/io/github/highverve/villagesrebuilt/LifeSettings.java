@@ -169,6 +169,10 @@ public final class LifeSettings {
     public boolean lostItems = true;
     /** Villagers put back village blocks destroyed by explosions, endermen, fire or players (one per repairInterval ticks). */
     public boolean repairs = true;
+    /** The talk box sits to the right of the villager (left when off); it moves over when there's no room. */
+    public boolean dialogueRight = false;
+    /** How fast an answer types out in the talk box, in letters a second. */
+    public int dialogueTypeSpeed = 90;
     /** Signs at the village's doors saying who lives and works there (see the Ledger's Signage page). */
     public boolean signage = true;
     /** Each village's seal (a banner of its own) flown by its doors and gateways, and sold by its elder. */
@@ -286,6 +290,10 @@ public final class LifeSettings {
     // ---- Threats
     /** Track deaths and monsters near villages: deaths slow work and newcomers; the elder may ask you to clear a threat. */
     public boolean threats = true;
+    /** Horde nights: enough monsters inside the walls at night and the bell sounds, everyone goes in, doors barricaded till dawn. */
+    public boolean hordeAlarm = true;
+    /** Monsters inside the walls (or the village, with no palisade) that make a horde. */
+    public int hordeSize = 12;
 
     // ---- Pathways
     /** Paths marked with the Pathway Spade, laid by the repair crews when there's nothing to mend. */
@@ -505,6 +513,7 @@ public final class LifeSettings {
             s.birthMaxDays = Math.max(s.birthMinDays, s.birthMaxDays);
             s.maxVillagers = Math.max(2, s.maxVillagers);
             s.villageRadius = Math.max(24, Math.min(160, s.villageRadius));
+            s.hordeSize = Math.max(3, Math.min(60, s.hordeSize));
             if (s.recruitAnimalsAllowed == null) {
                 s.recruitAnimalsAllowed = new ArrayList<>();
             }

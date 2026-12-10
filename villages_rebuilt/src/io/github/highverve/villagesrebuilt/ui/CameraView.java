@@ -145,7 +145,7 @@ final class CameraView {
                 m = FOLLOW;
                 net.minecraft.world.entity.Entity e = mc.level.getEntity(Integer.parseInt(body.trim()));
                 if (e == null || !e.isAlive()) {
-                    BoardScreen.notice("Too far away to view from here.", 0xFF9090);
+                    VillagesRebuiltLedgerScreen.notice("Too far away to view from here.", 0xFF9090);
                     return;
                 }
                 follow = e;
@@ -165,7 +165,7 @@ final class CameraView {
         double reach = mc.options.getEffectiveRenderDistance() * 16 - 8;
         ts.removeIf(t -> Math.hypot(t[0] - mc.player.getX(), t[2] - mc.player.getZ()) > reach);
         if (ts.isEmpty()) {
-            BoardScreen.notice("Too far away to view from here.", 0xFF9090);
+            VillagesRebuiltLedgerScreen.notice("Too far away to view from here.", 0xFF9090);
             return;
         }
         mode = m;

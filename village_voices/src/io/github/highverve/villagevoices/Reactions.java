@@ -409,7 +409,7 @@ final class Reactions {
         } else {
             String c = CANNED.get(lastKind);
             if (c != null) {
-                ActionTextApi.say(mob, c);
+                Talk.speak(mob, c); // into the talk box, if it's open
             }
         }
     }
@@ -689,7 +689,7 @@ final class Reactions {
         } else {
             String c = CANNED.get(kind);
             if (c != null) {
-                ActionTextApi.say(mob, c);
+                Talk.speak(mob, c); // into the talk box, if it's open
             }
         }
     }

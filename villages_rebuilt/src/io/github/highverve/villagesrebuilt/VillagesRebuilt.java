@@ -39,9 +39,12 @@ public final class VillagesRebuilt {
         Works.init();
         Recruits.init();
         Targets.init();
+        Dialogue.init();
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
             io.github.highverve.villagesrebuilt.ui.Net.clientSetup();
-            io.github.highverve.villagesrebuilt.ui.SettingsScreen.register(container); // the Mods list's Config button
+            modBus.addListener(net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent.class,
+                    io.github.highverve.villagesrebuilt.ui.Net::keys);
+            io.github.highverve.villagesrebuilt.ui.VillagesRebuiltSettingsScreen.register(container); // the Mods list's Config button
             modBus.addListener(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent.class,
                     e -> e.enqueueWork(io.github.highverve.villagesrebuilt.ui.Net::clientItems));
         }
@@ -143,6 +146,7 @@ public final class VillagesRebuilt {
         bus.addListener(EventPriority.HIGH, false, PlayerInteractEvent.RightClickItem.class, Paths::onRightClickItem);
         bus.addListener(EventPriority.HIGH, false, PlayerInteractEvent.RightClickItem.class, Recruits::onRightClickItem);
         bus.addListener(EventPriority.NORMAL, false, PlayerInteractEvent.EntityInteract.class, Paths::onInteract);
+        bus.addListener(EventPriority.LOWEST, false, PlayerInteractEvent.EntityInteract.class, Dialogue::onInteract);
         bus.addListener(EventPriority.HIGH, false, PlayerInteractEvent.RightClickBlock.class, Settlements::onUseCharter);
         bus.addListener(Settlements::onWandererTrades);
         bus.addListener(EventPriority.LOWEST, false, net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent.class,
@@ -205,6 +209,7 @@ public final class VillagesRebuilt {
         bus.addListener(EventPriority.NORMAL, false, ServerStoppedEvent.class, e -> {
             LifeState.onServerStopped(e);
             Holds.clear();
+            Dialogue.clear();
             Summons.clear();
             Kids.clear();
             NightWatch.clear();
@@ -233,6 +238,7 @@ public final class VillagesRebuilt {
             Heists.clear();
             Auxiliary.clear();
             Threats.clear();
+            Hordes.clear();
             Crowd.clear();
             Crimes.clearBells();
             Crops.clear();
@@ -242,9 +248,11 @@ public final class VillagesRebuilt {
         });
         bus.addListener(EventPriority.NORMAL, false, ServerTickEvent.Post.class, e -> {
             timed("Holds.tick", () -> Holds.tick(e.getServer()));
+            timed("Dialogue.tick", () -> Dialogue.tick(e.getServer()));
             timed("Paths.tick", () -> Paths.tick(e.getServer()));
             timed("Works.tick", () -> Works.tick(e.getServer()));
             timed("Threats.tick", () -> Threats.tick(e.getServer()));
+            timed("Hordes.tick", () -> Hordes.tick(e.getServer()));
             timed("Orders.tick", () -> Orders.tick(e.getServer()));
             timed("Gifts.tick", () -> Gifts.tick(e.getServer()));
             timed("Guards.tick", () -> Guards.tick(e.getServer()));

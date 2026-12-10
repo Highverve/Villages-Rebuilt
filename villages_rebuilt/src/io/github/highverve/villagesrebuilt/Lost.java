@@ -142,6 +142,30 @@ final class Lost {
         return t.hasUUID(OWNER) ? t.getUUID(OWNER) : null;
     }
 
+    /** For the talk: {item name, where it was lost, item id} for what this villager has lost, or null. */
+    static String[] lostBy(Mob mob) {
+        if (!LifeSettings.get().lostItems) {
+            return null;
+        }
+        String id = mob.getUUID().toString(), dim = mob.level().dimension().location().toString();
+        for (L l : all()) {
+            if (!l.returned && l.owner.equals(id) && l.dim.equals(dim)) {
+                return new String[] {itemName(l), where(l), l.item};
+            }
+        }
+        return null;
+    }
+
+    /** For the talk: the villager's own lost item, if the player carries it (empty if not). */
+    static ItemStack carriedFor(Player p, Mob mob) {
+        for (ItemStack s : p.getInventory().items) {
+            if (!s.isEmpty() && mob.getUUID().equals(ownerOf(s))) {
+                return s;
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
     /** Handing a lost item back (sneak + right-click). True when it was a lost item (to this mob or not). */
     static boolean giveBack(Mob mob, ServerPlayer p, ItemStack held) {
         UUID owner = ownerOf(held);

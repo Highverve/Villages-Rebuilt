@@ -72,7 +72,11 @@ public final class VillagesRebuiltApi {
         return Events.gatheringNear(e.level().dimension().location().toString(), e.getX(), e.getY(), e.getZ());
     }
 
+    /** The last reaction fired (kind, detail), for the talk box to answer with when Village Voices doesn't. */
+    static volatile String[] lastFired;
+
     static void fire(Mob mob, Player player, String kind, String detail) {
+        lastFired = new String[] {kind, detail == null ? "" : detail};
         Listener l = listener;
         if (l != null) {
             try {
@@ -84,6 +88,71 @@ public final class VillagesRebuiltApi {
     }
 
     // ---- holding still while talking
+
+    /** Client side: asks a speaker a question in words (Village Voices does). */
+    public interface Asker {
+        /** Whether this speaker can be asked things now (the AI is on, and they talk). */
+        boolean available(Mob mob);
+
+        /**
+         * Asks; the answer comes back through {@link #replied}. False when the words were taken another way
+         * (settling a fine, asking to be jailed): no answer is coming, and the talk ends.
+         */
+        boolean ask(Mob mob, String said);
+    }
+
+    private static Asker asker;
+    /** Client side: the entity id of whoever the talk box is open with (-1: none), and where their answers go. */
+    private static volatile int talkBox = -1;
+    private static java.util.function.BiConsumer<Mob, String> replies;
+
+    public static void setAsker(Asker a) {
+        asker = a;
+    }
+
+    public static Asker asker() {
+        return asker;
+    }
+
+    /** Client side, the talk box: open with this entity (or -1), and where answers go. */
+    public static void talkBox(int entity, java.util.function.BiConsumer<Mob, String> sink) {
+        talkBox = entity;
+        replies = sink;
+    }
+
+    /** Client side: is the talk box open with this speaker (so their answer goes in it, not over their head)? */
+    public static boolean inTalkBox(Mob mob) {
+        return mob != null && mob.getId() == talkBox && mob.level().isClientSide();
+    }
+
+    /** Client side: is the talk box open at all? */
+    public static boolean talkBoxOpen() {
+        return talkBox >= 0;
+    }
+
+    /** Client side: a speaker's answer, for the talk box. */
+    public static void replied(Mob mob, String text) {
+        var r = replies;
+        if (r != null && inTalkBox(mob)) {
+            r.accept(mob, text);
+        }
+    }
+
+    private static java.util.function.Function<Mob, String> catchWords;
+
+    /** Client side: who supplies each speaker's catch-word ("Hrm.", "Pah!"); Village Voices does. */
+    public static void setCatchWords(java.util.function.Function<Mob, String> f) {
+        catchWords = f;
+    }
+
+    /** This speaker's catch-word, or null when nobody supplies them. */
+    public static String catchWord(Mob mob) {
+        try {
+            return catchWords == null ? null : catchWords.apply(mob);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
 
     public static void hold(MinecraftServer srv, UUID mob, UUID lookAt, int ticks) {
         Holds.hold(srv, mob, lookAt, ticks);

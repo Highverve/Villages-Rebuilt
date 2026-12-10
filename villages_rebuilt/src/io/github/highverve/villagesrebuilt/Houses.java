@@ -257,6 +257,18 @@ final class Houses {
         return best;
     }
 
+    /** For the talk: the size of the house this player owns here, or null. */
+    static String ownedSize(ServerLevel level, BlockPos bell, Player p) {
+        Deed d = deedOf(level, bell, p);
+        return d == null ? null : d.size;
+    }
+
+    /** For the talk: the reward stake was handed over but not set yet (so it can be given again). */
+    static boolean rewardStakeOut(ServerLevel level, BlockPos bell, Player p) {
+        Reward r = LifeState.data.rewards.get(p.getUUID() + "|" + villageKey(level, bell));
+        return r != null && r.state.equals("given");
+    }
+
     // ---------------------------------------------------------------- prices
 
     /** 60% of the price at 0 Standing or below, rising to 90% at 50 and above. */

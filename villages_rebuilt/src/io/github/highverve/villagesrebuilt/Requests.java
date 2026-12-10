@@ -165,6 +165,46 @@ final class Requests {
         return true;
     }
 
+    /** For the talk: {item name, how many still needed, how many the player has on them, item id}, or null with no need. */
+    static String[] wanted(Mob mob, Player p) {
+        if (!eligible(mob)) {
+            return null;
+        }
+        CompoundTag t = need(mob);
+        if (!t.contains("item")) {
+            return null;
+        }
+        Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(t.getString("item")));
+        int left = t.getInt("count") - t.getInt("got");
+        return new String[] {new ItemStack(item).getHoverName().getString(), Integer.toString(left),
+                Integer.toString(p.getInventory().countItem(item)), t.getString("item")};
+    }
+
+    /** For the talk: what they need and why, and the reward, in their words. */
+    static String needLine(Mob mob) {
+        CompoundTag t = need(mob);
+        if (!t.contains("item")) {
+            return "~Nothing right now, thank you.";
+        }
+        int left = t.getInt("count") - t.getInt("got");
+        String name = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(t.getString("item"))))
+                .getHoverName().getString();
+        int reward = t.getInt("reward");
+        return "~I could use " + left + " " + name + " " + t.getString("why") + (late(mob, t) ? ". I hoped to have it by now."
+                : ", " + dueWords(mob, t) + " if you can.") + (reward > 0 ? " I'd pay " + reward + (reward == 1 ? " emerald." : " emeralds.") : "");
+    }
+
+    /** For the talk: hands over what the player has of what they need (from anywhere in their inventory). */
+    static boolean handIn(Mob mob, Player p) {
+        boolean any = false;
+        for (ItemStack s : p.getInventory().items) {
+            if (!s.isEmpty() && need(mob).contains("item") && offer(mob, p, s)) {
+                any = true;
+            }
+        }
+        return any;
+    }
+
     private static boolean late(Mob mob, CompoundTag t) {
         return t.contains("due") && mob.level().getGameTime() > t.getLong("due");
     }

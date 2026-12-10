@@ -195,6 +195,27 @@ final class Ledger {
         return out;
     }
 
+    /** For the Elder's News in the talk: today's doings, last night's losses, and any threat or horde. */
+    static String news(ServerLevel level, BlockPos bell) {
+        List<String> parts = new ArrayList<>();
+        List<String[]> today = days(level, bell, 0).getOrDefault(level.getDayTime() / 24000L, List.of());
+        if (!today.isEmpty()) {
+            parts.add("Today: " + String.join(", ", merged(today)) + ".");
+        }
+        int lost = Threats.lostLastNight(level, bell);
+        if (lost > 0) {
+            parts.add(lost == 1 ? "We lost one of our own last night." : "We lost " + lost + " of our own last night.");
+        }
+        String[] threat = Threats.request(level, bell);
+        if (threat != null) {
+            parts.add("Folk come in early until the " + threat[0] + " are dealt with.");
+        }
+        if (Hordes.active(level, bell)) {
+            parts.add("The doors stay barred until dawn.");
+        }
+        return parts.isEmpty() ? "~A quiet day. Nothing worth telling." : "~" + String.join(" ", parts);
+    }
+
     /** The day's lines by name, the same one once ("2 votes at 3pm" for two proposals at the bell). */
     private static List<String> merged(List<String[]> lines) {
         Map<String, Integer> n = new java.util.LinkedHashMap<>();
@@ -274,7 +295,8 @@ final class Ledger {
         // ---- people
         List<Mob> people = new ArrayList<>(folk);
         people.addAll(guards);
-        people.sort(Comparator.comparing(m -> m.getName().getString().toLowerCase(java.util.Locale.ROOT)));
+        people.sort(Comparator.<Mob>comparingInt(Roles::order) // the Elder, the Advisor and title-holders first
+                .thenComparing(m -> m.getName().getString().toLowerCase(java.util.Locale.ROOT)));
         List<Net.Row> rows = new ArrayList<>();
         for (Mob m : people) {
             boolean elder = Elder.elderOf(m) != null;

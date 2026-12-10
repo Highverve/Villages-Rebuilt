@@ -413,6 +413,17 @@ final class Threats {
         return active(level, bell) ? 8000 : Laws.curfewEnd(level, bell);
     }
 
+    /** The elder's standing request, for the talk: {what (plural, lower case), how many still, spawn egg id or ""}, or null. */
+    static String[] request(ServerLevel level, BlockPos bell) {
+        Threat t = LifeSettings.get().threats ? all().get(Builds.vkey(level, Crimes.main(level, bell))) : null;
+        if (t == null || t.task == null) {
+            return null;
+        }
+        List<String> egg = egg(t.task.type);
+        return new String[] {plural(typeName(t.task.type)).toLowerCase(java.util.Locale.ROOT),
+                Integer.toString(Math.max(0, t.task.need - t.task.killed)), egg.isEmpty() ? "" : egg.get(0)};
+    }
+
     /** A threat the village is dealing with (everyone in early, guards on watch). */
     static boolean active(ServerLevel level, BlockPos bell) {
         Threat t = LifeSettings.get().threats ? all().get(Builds.vkey(level, Crimes.main(level, bell))) : null;

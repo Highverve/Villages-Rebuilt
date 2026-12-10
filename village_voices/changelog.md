@@ -1,6 +1,9 @@
 # Village Voices changelog
 
 ## Unreleased
+- Answers questions asked in the Villages: Rebuilt talk box (same as "@Name" in chat), shown in the box rather than over their head.
+- Reactions to gifts, requests and returned items are spoken in the talk box when it's open.
+- Villagers open their lines in the Villages: Rebuilt talk box with their own catch-word ("Hrm.", "Pah!").
 - Item facts only come up when you ask about an item, not on gifts or passing mentions.
 - Item facts use the game's own recipe first, so modpack recipes no longer give odd answers ("paper from cod").
 - Gifts get thanks and a reaction, not an explanation of the item.

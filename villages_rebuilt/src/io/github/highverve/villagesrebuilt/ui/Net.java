@@ -16,10 +16,10 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 /**
  * The little UI library's wire. Two kinds of screen the server can open on a player's game:
  * <ul>
- * <li>{@link Ask}: pick one of a few options (maybe with a line of text and a checkbox) → {@link ChoiceScreen}. The
+ * <li>{@link Ask}: pick one of a few options (maybe with a line of text and a checkbox) → {@link VillagesRebuiltChoiceScreen}. The
  * answer (empty choice = cancelled) comes back once, and the screen closes.</li>
  * <li>{@link Board}: a panel with tabs (pages) of rows, each row maybe with a button, and buttons along the bottom →
- * {@link BoardScreen}. Every button press comes back as an action; the board stays open.</li>
+ * {@link VillagesRebuiltLedgerScreen}. Every button press comes back as an action; the board stays open.</li>
  * </ul>
  * Both answer as a {@link Chosen} to whatever handler registered for the screen's key with {@link #on}.
  */
@@ -297,6 +297,11 @@ public final class Net {
         ClientUi.registerClient();
     }
 
+    /** Client only, mod bus: the Talk key (unbound to start with). */
+    public static void keys(net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent e) {
+        e.register(VillagesRebuiltDialogueScreen.KEY);
+    }
+
     /** Client only, on client setup: the Palisade Tool's icon follows its profile. */
     public static void clientItems() {
         ClientUi.itemProperties();
@@ -422,6 +427,58 @@ public final class Net {
 
     public static void say(ServerPlayer p, net.minecraft.world.entity.Entity who, String text) {
         PacketDistributor.sendToPlayer(p, new Say(who.getId(), text));
+    }
+
+    /**
+     * A talk with a mob: their line and the replies (id, label, and why it can't be picked; empty when it can). No line
+     * and no replies ends the talk (closes the screen).
+     */
+    public record Talk(int entity, String name, String line, List<String> ids, List<String> labels, List<String> tips,
+            List<String> icons, int regard) implements CustomPacketPayload {
+        public static final Type<Talk> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("villages_rebuilt", "talk"));
+        public static final StreamCodec<FriendlyByteBuf, Talk> CODEC = StreamCodec.of(
+                (b, t) -> {
+                    b.writeVarInt(t.entity());
+                    b.writeUtf(t.name());
+                    b.writeUtf(t.line());
+                    writeList(b, t.ids());
+                    writeList(b, t.labels());
+                    writeList(b, t.tips());
+                    writeList(b, t.icons());
+                    b.writeVarInt(t.regard());
+                },
+                b -> new Talk(b.readVarInt(), b.readUtf(), b.readUtf(), readList(b), readList(b), readList(b), readList(b), b.readVarInt()));
+
+        boolean ends() {
+            return line.isEmpty() && ids.isEmpty();
+        }
+
+        @Override
+        public Type<Talk> type() {
+            return TYPE;
+        }
+    }
+
+    /**
+     * Shows the talk: the mob's line, replies as {id, label, tip, icon}, and how they regard the player. A label's "{}"
+     * is where its icon goes ("item_id" or "item_id*count"); the icon may be left out.
+     */
+    public static void talk(ServerPlayer p, net.minecraft.world.entity.Entity who, String line, List<String[]> replies,
+            int regard) {
+        List<String> ids = new java.util.ArrayList<>(), labels = new java.util.ArrayList<>(), tips = new java.util.ArrayList<>(),
+                icons = new java.util.ArrayList<>();
+        for (String[] r : replies) {
+            ids.add(r[0]);
+            labels.add(r[1]);
+            tips.add(r[2]);
+            icons.add(r.length > 3 ? r[3] : "");
+        }
+        PacketDistributor.sendToPlayer(p, new Talk(who.getId(), who.getName().getString(), line, ids, labels, tips, icons, regard));
+    }
+
+    /** Closes the player's talk screen. */
+    public static void talkEnd(ServerPlayer p) {
+        PacketDistributor.sendToPlayer(p, new Talk(-1, "", "", List.of(), List.of(), List.of(), List.of(), 0));
     }
 
     public record Chosen(String key, String choice, String text, boolean toggled) implements CustomPacketPayload {
@@ -570,13 +627,14 @@ public final class Net {
 
     /** Mod bus: registers the messages. */
     public static void register(RegisterPayloadHandlersEvent e) {
-        PayloadRegistrar r = e.registrar("11");
+        PayloadRegistrar r = e.registrar("14");
         r.playToClient(Outline.TYPE, Outline.CODEC, (d, ctx) -> ctx.enqueueWork(() -> ClientUi.outline(d)));
         r.playToClient(Profiles.TYPE, Profiles.CODEC, (d, ctx) -> ctx.enqueueWork(() -> ClientUi.open(d)));
         r.playToClient(Ask.TYPE, Ask.CODEC, (a, ctx) -> ctx.enqueueWork(() -> ClientUi.open(a)));
         r.playToClient(Board.TYPE, Board.CODEC, (d, ctx) -> ctx.enqueueWork(() -> ClientUi.open(d)));
         r.playToClient(Notice.TYPE, Notice.CODEC, (d, ctx) -> ctx.enqueueWork(() -> ClientUi.notice(d)));
         r.playToClient(Say.TYPE, Say.CODEC, (d, ctx) -> ctx.enqueueWork(() -> ClientUi.say(d)));
+        r.playToClient(Talk.TYPE, Talk.CODEC, (d, ctx) -> ctx.enqueueWork(() -> VillagesRebuiltDialogueScreen.show(d)));
         r.playToServer(Chosen.TYPE, Chosen.CODEC, (c, ctx) -> ctx.enqueueWork(() -> {
             if (ctx.player() instanceof ServerPlayer sp) {
                 Handler h = HANDLERS.get(c.key());

@@ -87,14 +87,13 @@ final class Gifts {
         if (held.isEmpty()) {
             return;
         }
-        if (Keys.sell(mob, p, held) || Service.deliver(mob, p, held) || Lost.giveBack(mob, p, held) || Repairs.pay(mob, p, held)
-                || Builds.pay(mob, p, held) || Settlements.pay(mob, p, held)) {
+        if (settle(mob, p, held)) {
             e.setCanceled(true);
             e.setCancellationResult(InteractionResult.SUCCESS);
             return;
         }
         // Guard Villagers turns a jobless villager into a guard when handed a weapon: let it do that.
-        if (mob instanceof Villager v && !v.isBaby() && jobless(v) && ModList.get().isLoaded("guardvillagers")
+        if (mob instanceof Villager v && !v.isBaby() && Guards.mayEnlist(v) && ModList.get().isLoaded("guardvillagers")
                 && held.is(GUARD_CONVERT)) {
             Regard.adjust(mob, p, 5);
             return;
@@ -102,6 +101,19 @@ final class Gifts {
         e.setCanceled(true);
         e.setCancellationResult(InteractionResult.SUCCESS);
         give(mob, p, held);
+    }
+
+    /** Handing the held item over from the talk ("Take this."): a key, a delivery, a payment, or a gift. */
+    static void handOver(AbstractVillager mob, ServerPlayer p, ItemStack held) {
+        if (!held.isEmpty() && !settle(mob, p, held)) {
+            give(mob, p, held);
+        }
+    }
+
+    /** A key sold, goods delivered, a lost item returned, or a payment: true when the item was taken as one of those. */
+    private static boolean settle(AbstractVillager mob, ServerPlayer p, ItemStack held) {
+        return Keys.sell(mob, p, held) || Service.deliver(mob, p, held) || Lost.giveBack(mob, p, held) || Repairs.pay(mob, p, held)
+                || Builds.pay(mob, p, held) || Settlements.pay(mob, p, held);
     }
 
     private static void give(AbstractVillager mob, ServerPlayer p, ItemStack held) {

@@ -247,21 +247,45 @@ final class Talk {
             said = "Hello.";
         }
         remember(msg);
+        ask(target, said);
+    }
+
+    /**
+     * Says something to one mob, as "@Name ..." does; from chat, or from the Villages: Rebuilt talk box. False when
+     * it was taken another way (settling a fine, asking to be jailed): no answer is coming.
+     */
+    static boolean ask(Mob target, String said) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || !target.isAlive()) {
+            return false;
+        }
+        Persona p = Persona.of(target);
         if (VillageVoices.VR && Life.isGuard(target)) {
             int fine = VillagesRebuiltApi.fineWord(said);
             if (fine > 0) { // "@Guard pay|service|jail": settled by the village, not the model
                 mc.player.connection.sendCommand("villagesrebuilt fine " + target.getUUID() + " " + fine);
-                return;
+                return false;
             }
         }
         if (Life.isGuard(target) && JAIL_ASK.matcher(said.toLowerCase(Locale.ROOT)).find() && askJail(target, p, said)) {
-            return; // a guard asked to take them to jail, and did
+            return false; // a guard asked to take them to jail, and did
         }
         if (VillageVoices.VR && (mc.getSingleplayerServer() == null // on a server, only it knows who's asking: sent on
                 || VillagesRebuiltApi.voteAsked(target.getUUID(), mc.player.getUUID()))) {
             VoteSpeech.answer(target.getUUID(), said); // they asked the Elder for a vote: this may be the answer
         }
         say(target, p, said, null);
+        return true;
+    }
+
+    /** A mob's line: in the talk box when it's open with them (Villages: Rebuilt), otherwise over their head. */
+    static void speak(Mob target, String text) {
+        if (VillageVoices.VR && VillagesRebuiltApi.inTalkBox(target)) {
+            ActionTextApi.clear(target);
+            VillagesRebuiltApi.replied(target, text);
+        } else {
+            ActionTextApi.say(target, text);
+        }
     }
 
     /** Asking a guard to be jailed (to serve a fine as time) is done at once, not left to the model. */
@@ -390,7 +414,7 @@ final class Talk {
             // Animals and mindless creatures never speak in words: answer with one of their sound lines.
             String line = ActionTextApi.cannedLine(target, "greet", "stared", "idle");
             if (line != null) {
-                ActionTextApi.say(target, line);
+                speak(target, line);
                 logReply(p.name, line);
             }
             return;
@@ -399,7 +423,9 @@ final class Talk {
             Chatter.playerJoins(target, p, said);
             return;
         }
-        ActionTextApi.thinking(target);
+        if (!(VillageVoices.VR && VillagesRebuiltApi.inTalkBox(target))) {
+            ActionTextApi.thinking(target); // the talk box shows its own ". . ."
+        }
         Holds.hold(target, player, 20 * 30);
         Memory.Data mem = Memory.get(p.uuid, p.name);
         List<Ai.Msg> msgs = new ArrayList<>();
@@ -552,13 +578,13 @@ final class Talk {
                     }
                     // the words got lost, but they did agree to something: do it (a refusal still gets spoken)
                     Life.apply(target, acts);
-                    ActionTextApi.say(target, AGREED[RNG.nextInt(AGREED.length)]);
+                    speak(target, AGREED[RNG.nextInt(AGREED.length)]);
                     Holds.hold(target, player, 60);
                     return;
                 }
                 String canned = ActionTextApi.cannedLine(target, "greet", "idle");
                 if (canned != null) {
-                    ActionTextApi.say(target, canned);
+                    speak(target, canned);
                 }
                 Holds.hold(target, player, 60);
                 return;
@@ -570,7 +596,7 @@ final class Talk {
                 text = first[0];
             }
             text = Voice.flavor(p, text, stress, 0.22);
-            ActionTextApi.say(target, text);
+            speak(target, text);
             Holds.hold(target, player, 20 * 12);
             logReply(p.name, text);
             Memory.addExchange(mem, you, said, text, day);
@@ -666,8 +692,35 @@ final class Talk {
 
     /** Adds a line to chat history if that's wanted, and always when Action Text's bubbles are off: chat is then the only place to read it. */
     static void log(MutableComponent c, boolean enabled) {
-        if (enabled || !ActionTextApi.enabled()) {
+        if (VillageVoices.VR && VillagesRebuiltApi.talkBoxOpen()) {
+            quietly(c); // the talk box shows it: kept in chat, without popping up over the hotbar
+        } else if (enabled || !ActionTextApi.enabled()) {
             Minecraft.getInstance().gui.getChat().addMessage(c);
+        }
+    }
+
+    private static java.lang.reflect.Field trimmed;
+
+    /** Into chat history without the pop-up: the new lines are marked as shown long ago (they're there when chat opens). */
+    @SuppressWarnings("unchecked")
+    private static void quietly(MutableComponent c) {
+        Minecraft mc = Minecraft.getInstance();
+        var chat = mc.gui.getChat();
+        try {
+            if (trimmed == null) {
+                trimmed = net.minecraft.client.gui.components.ChatComponent.class.getDeclaredField("trimmedMessages");
+                trimmed.setAccessible(true);
+            }
+            List<net.minecraft.client.GuiMessage.Line> lines = (List<net.minecraft.client.GuiMessage.Line>) trimmed.get(chat);
+            chat.addMessage(c);
+            int old = mc.gui.getGuiTicks() - 1000;
+            // newest first: this message's lines run from the top down to the one before the last message's end
+            for (int i = 0; i < lines.size() && (i == 0 || !lines.get(i).endOfEntry()); i++) {
+                var l = lines.get(i);
+                lines.set(i, new net.minecraft.client.GuiMessage.Line(old, l.content(), l.tag(), l.endOfEntry()));
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            chat.addMessage(c); // can't hide it: shown as usual
         }
     }
 

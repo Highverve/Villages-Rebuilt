@@ -71,7 +71,7 @@ final class Guards {
             boolean started = false;
             for (ItemEntity ie : weapons) {
                 Villager v = villagers.stream()
-                        .filter(x -> !x.isBaby() && !x.isSleeping() && Gifts.jobless(x) && !Orders.has(x.getUUID())
+                        .filter(x -> !x.isBaby() && !x.isSleeping() && mayEnlist(x) && !Orders.has(x.getUUID())
                                 && !FETCHING.containsKey(x.getUUID()) && x.distanceTo(ie) < 24)
                         .min(Comparator.comparingDouble(x -> x.distanceToSqr(ie))).orElse(null);
                 if (v != null) {
@@ -86,7 +86,7 @@ final class Guards {
                     LifeState.data.nextVolunteerTime = now + 24000L + level.getRandom().nextInt(24000);
                     LifeState.save();
                 } else if (now >= LifeState.data.nextVolunteerTime) {
-                    Villager v = villagers.stream().filter(x -> !x.isBaby() && !x.isSleeping() && Gifts.jobless(x)
+                    Villager v = villagers.stream().filter(x -> !x.isBaby() && !x.isSleeping() && mayEnlist(x)
                             && !Orders.has(x.getUUID())).findAny().orElse(null);
                     if (v != null) {
                         Item w = BuiltInRegistries.ITEM.get(ResourceLocation.parse(cfg.volunteerWeapon));
@@ -97,6 +97,11 @@ final class Guards {
                 }
             }
         }
+    }
+
+    /** A jobless villager with no office: the Elder and title-holders (the Advisor too) never take up arms. */
+    static boolean mayEnlist(Villager v) {
+        return Gifts.jobless(v) && Elder.elderOf(v) == null && Roles.titleOf(v) == null;
     }
 
     private static boolean usable(ItemStack s) {
@@ -113,7 +118,7 @@ final class Guards {
             Entity ve = LifeState.find(srv, en.getKey());
             Entity ie = LifeState.find(srv, en.getValue().item());
             if (!(ve instanceof Villager v) || !v.isAlive() || !(ie instanceof ItemEntity item) || !item.isAlive()
-                    || ve.level() != ie.level() || v.level().getGameTime() > en.getValue().until() || !Gifts.jobless(v)) {
+                    || ve.level() != ie.level() || v.level().getGameTime() > en.getValue().until() || !mayEnlist(v)) {
                 it.remove();
                 continue;
             }
