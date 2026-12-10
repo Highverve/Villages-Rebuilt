@@ -126,6 +126,9 @@ final class Dialogue {
      */
     private static void show(ServerPlayer p, Mob mob, String page, String say) {
         ServerLevel level = p.serverLevel();
+        if (mob instanceof WanderingTrader wt) {
+            Traders.meet(wt, p);
+        }
         BlockPos at = mob.blockPosition();
         int regard = Regard.get(mob, p);
         List<String[]> replies = new ArrayList<>(); // id, label, tip (empty = can pick it)

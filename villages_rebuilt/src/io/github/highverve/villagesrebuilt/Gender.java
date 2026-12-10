@@ -87,9 +87,19 @@ final class Gender {
             return null;
         }
         load();
-        String first = mob.getName().getString().trim().split("\\s+")[0].toLowerCase(Locale.ROOT);
-        boolean f = female.contains(first), m = male.contains(first);
-        return f == m ? null : f ? "f" : "m";
+        String trader = Traders.gender(mob.getName().getString());
+        if (trader != null) {
+            return trader;
+        }
+        // the first word that's a known name: "Farstrider Wenna", "Old Marek" and "Saffi of the Dunes" all count
+        for (String w : mob.getName().getString().trim().split("[\\s-]+")) {
+            String n = w.toLowerCase(Locale.ROOT);
+            boolean f = female.contains(n), m = male.contains(n);
+            if (f || m) {
+                return f == m ? null : f ? "f" : "m";
+            }
+        }
+        return null;
     }
 
     /** A first name that's clearly a woman's ("f") or a man's ("m"), from the same lists; null if unknown. */

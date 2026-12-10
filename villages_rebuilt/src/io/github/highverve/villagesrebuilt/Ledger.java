@@ -270,6 +270,11 @@ final class Ledger {
         details.add(new Net.Row("Beds: " + beds, freeBeds + " free", List.of("minecraft:red_bed"), "", ""));
         details.add(new Net.Row("Workstations: " + jobs, freeJobs + " free", List.of("minecraft:crafting_table"), "", ""));
         details.addAll(Houses.saleRows(level, bell, p));
+        BlockPos home = Crimes.main(level, bell);
+        for (Neighbours.Near nb : Neighbours.nearest(level, home, Neighbours.startAt(level, home), LifeSettings.get().neighbourVillages)) {
+            details.add(new Net.Row("Neighbour: " + nb.name(), "~" + (nb.dist() / 50 * 50) + " blocks " + nb.dir(),
+                    List.of("minecraft:map"), "", ""));
+        }
         int regard = Crimes.villageRegard(level, bell, p);
         String feel = regard >= 70 ? "Deeply trusted" : regard >= 40 ? "Well liked" : regard >= 15 ? "Liked"
                 : regard > -15 ? "Not well known yet" : regard > -40 ? "Viewed warily" : regard > -70 ? "Disliked" : "Hated";
@@ -298,7 +303,27 @@ final class Ledger {
         people.sort(Comparator.<Mob>comparingInt(Roles::order) // the Elder, the Advisor and title-holders first
                 .thenComparing(m -> m.getName().getString().toLowerCase(java.util.Locale.ROOT)));
         List<Net.Row> rows = new ArrayList<>();
+        // the village's own people first, then its standing guards (the night levy are villagers, listed as such)
+        List<Mob> standing = new ArrayList<>();
         for (Mob m : people) {
+            if (GuardCompat.isGuard(m) && !m.getPersistentData().contains(Militia.KEY)) {
+                standing.add(m);
+            }
+        }
+        people.removeAll(standing);
+        if (!people.isEmpty() || !standing.isEmpty()) {
+            rows.add(Net.divider("Village"));
+        }
+        List<Mob> listed = new ArrayList<>(people);
+        listed.add(null); // where the guards' heading goes
+        listed.addAll(standing);
+        for (Mob m : listed) {
+            if (m == null) {
+                if (!standing.isEmpty()) {
+                    rows.add(Net.divider("Guards"));
+                }
+                continue;
+            }
             boolean elder = Elder.elderOf(m) != null;
             int rg = Regard.get(m, p);
             String title = Roles.titleOf(m);
@@ -315,6 +340,33 @@ final class Ledger {
             String where = Jails.prisoner(z) ? (z.isConverting() ? "in the jail, being cured" : "held in the jail") : "loose";
             rows.add(new Net.Row(z.getName().getString(), "Zombie villager · " + where, List.of("minecraft:zombie_villager_spawn_egg"),
                     "", "").withView("cam:e:" + z.getId()));
+        }
+        // families: each couple, and their children
+        List<Net.Row> fam = new ArrayList<>();
+        java.util.Set<java.util.UUID> done = new java.util.HashSet<>();
+        for (Villager v : folk) {
+            java.util.UUID pid = Bonds.partnerId(v);
+            if (pid == null || done.contains(v.getUUID())) {
+                continue;
+            }
+            done.add(v.getUUID());
+            done.add(pid);
+            String other = Bonds.partnerName(v);
+            java.util.LinkedHashSet<String> offspring = new java.util.LinkedHashSet<>(Family.children(v));
+            if (level.getEntity(pid) instanceof Mob pm) {
+                offspring.addAll(Family.children(pm));
+            }
+            fam.add(new Net.Row(v.getName().getString() + " & " + other, offspring.isEmpty() ? "No children"
+                    : (offspring.size() == 1 ? "Child: " : "Children: ") + String.join(", ", offspring), List.of("minecraft:red_bed"), "", ""));
+        }
+        if (!fam.isEmpty()) {
+            rows.add(Net.divider("Families"));
+            rows.addAll(fam);
+        }
+        List<Net.Row> travellers = Traders.rows(level, p);
+        if (!travellers.isEmpty()) {
+            rows.add(Net.divider("Travellers"));
+            rows.addAll(travellers);
         }
 
         // ---- building
@@ -380,7 +432,7 @@ final class Ledger {
                 new Net.Page("Overview", over, overButtons).withLinks(1, 9, 2, 3, 11, 20, 19, 4).withCorner("goto:" + DETAILS)
                         .withIcon(Seals.icon(level, bell))
                         .withView(Signs.above(level, bell)).withTools(Testing.allowed(p) ? "goto:" + TESTING : ""),
-                new Net.Page("Villagers", rows, List.of(), true).withIcon("minecraft:totem_of_undying"),
+                new Net.Page("Folk", rows, List.of(), true).withIcon("minecraft:totem_of_undying"),
                 new Net.Page("Planning", planning, List.of()).withLinks(5, 6, 7, 8, SIGNAGE, AUXILIARY).withIcon("minecraft:writable_book"),
                 new Net.Page("Threats", Threats.rows(level, bell), Threats.buttons()).withIcon("minecraft:iron_sword"),
                 new Net.Page("Storehouse", store, List.of()).withIcon("minecraft:chest"),
@@ -576,9 +628,17 @@ final class Ledger {
             rows.add(new Net.Row(bed ? "Has a bed" : "No bed of their own", v.isBaby() ? "" : site ? "Has a workstation"
                     : "No workstation"));
         }
+        String partner = Bonds.partnerName(m);
+        if (partner != null) {
+            rows.add(new Net.Row("Partner: " + partner, ""));
+        }
         var parents = Family.parents(m);
         if (parents.size() == 2) {
             rows.add(new Net.Row("Parents: " + parents.get(0) + " & " + parents.get(1), ""));
+        }
+        var children = Family.children(m);
+        if (!children.isEmpty()) {
+            rows.add(new Net.Row((children.size() == 1 ? "Child: " : "Children: ") + String.join(", ", children), ""));
         }
         String elderOf = Elder.elderOf(m);
         if (elderOf != null) {

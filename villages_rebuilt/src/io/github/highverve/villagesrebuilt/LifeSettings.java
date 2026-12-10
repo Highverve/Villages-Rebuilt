@@ -96,6 +96,8 @@ public final class LifeSettings {
     public boolean disposal = true;
     /** Villagers work their trade once a day with what the village has (see Workshops). */
     public boolean workshops = true;
+    /** How many of the nearest villages a village knows by name (its neighbours, for deliveries). */
+    public int neighbourVillages = 3;
     public int nightWatchKills = 3;
     /** Your standing in a village as a title (shown on the village bell in Jade, and known to villagers). */
     public boolean titles = true;
@@ -516,6 +518,7 @@ public final class LifeSettings {
             s.maxVillagers = Math.max(2, s.maxVillagers);
             s.villageRadius = Math.max(24, Math.min(160, s.villageRadius));
             s.hordeSize = Math.max(3, Math.min(60, s.hordeSize));
+            s.neighbourVillages = Math.max(1, Math.min(8, s.neighbourVillages));
             if (s.recruitAnimalsAllowed == null) {
                 s.recruitAnimalsAllowed = new ArrayList<>();
             }

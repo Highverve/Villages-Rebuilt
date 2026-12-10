@@ -108,10 +108,19 @@ final class LifeState {
         java.util.Map<String, Integer> stages = new java.util.HashMap<>();
         /** Names given to the world's own villages that have no waystone to name them, by main bell. */
         java.util.Map<String, String> villageNames = new java.util.HashMap<>();
+        /** Names of the world's villages by their structure's start chunk (dim|x,z), given before anyone visits. */
+        java.util.Map<String, String> villagePreNames = new java.util.HashMap<>();
         /** World villages whose waystones have been named for where they stand (by main bell). */
         java.util.Set<String> waystonesNamed = new java.util.HashSet<>();
         /** The day each world village's store was last stocked (village#kind). */
         java.util.Map<String, Long> hoard = new java.util.HashMap<>();
+        /** The world's four wandering traders, and the names of those who died. */
+        java.util.List<Traders.Slot> traders = new java.util.ArrayList<>();
+        /** The data-file ids of the traders who died. */
+        java.util.List<String> formerTraderKeys = new java.util.ArrayList<>();
+        java.util.List<String> formerTraders = new java.util.ArrayList<>();
+        /** Per player: the traders they'd met who have since died. */
+        java.util.Map<String, java.util.List<String>> formerTraderMet = new java.util.HashMap<>();
         /** Stolen goods owed back (village|player#kind@time). */
         java.util.Map<String, Loot> loot = new java.util.HashMap<>();
         /** Each village's jail cells and who's in them (by main bell). */

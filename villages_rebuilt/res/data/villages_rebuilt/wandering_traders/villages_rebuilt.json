@@ -1,0 +1,525 @@
+{
+  "_comment": "Wandering traders: the world keeps four at a time, picked from every file in data/<namespace>/wandering_traders/. Add your own in a datapack or mod; replace this file (same path) to change these. An entry with just an id and \"remove\": true takes a trader out. name: what they're called for short; full_name: how they're shown; gender: f or m; backstory: one sentence for the AI; specialty: the one item only they sell.",
+  "traders": [
+    {
+      "id": "marek",
+      "name": "Marek",
+      "full_name": "Old Marek",
+      "gender": "m",
+      "backstory": "He has walked the roads longer than most villages have stood, and swears he once saw the edge of the world.",
+      "specialty": {
+        "item": "minecraft:spyglass",
+        "count": 1,
+        "price": 6,
+        "max_uses": 2
+      }
+    },
+    {
+      "id": "saffi",
+      "name": "Saffi",
+      "full_name": "Saffi of the Oasis",
+      "gender": "f",
+      "backstory": "She grew up beside the one green pool in a great desert, and still measures every journey in days without water.",
+      "specialty": {
+        "item": "minecraft:sniffer_egg",
+        "count": 1,
+        "price": 12,
+        "max_uses": 1
+      }
+    },
+    {
+      "id": "tobias",
+      "name": "Tobias",
+      "full_name": "Tobias Two-Coats",
+      "gender": "m",
+      "backstory": "He wears one coat for the cold and one for company, and has never once been seen to take either off.",
+      "specialty": {
+        "item": "minecraft:saddle",
+        "count": 1,
+        "price": 8,
+        "max_uses": 2
+      }
+    },
+    {
+      "id": "wenna",
+      "name": "Wenna",
+      "full_name": "Wenna of Willows",
+      "gender": "f",
+      "backstory": "She was raised by a riverside where the willows weep into the water, and carries their cuttings wherever she goes.",
+      "specialty": {
+        "item": "minecraft:mangrove_propagule",
+        "count": 2,
+        "price": 2,
+        "max_uses": 4
+      }
+    },
+    {
+      "id": "soren",
+      "name": "Soren",
+      "full_name": "Soren the Pale",
+      "gender": "m",
+      "backstory": "He travels mostly by night and sleeps through the day, and the sun has long since stopped bothering to tan him.",
+      "specialty": {
+        "item": "minecraft:phantom_membrane",
+        "count": 2,
+        "price": 4,
+        "max_uses": 3
+      }
+    },
+    {
+      "id": "corvin",
+      "name": "Corvin",
+      "full_name": "Corvin of the Long Road",
+      "gender": "m",
+      "backstory": "He has never slept in the same place twice and says a road only ends when you stop walking it.",
+      "specialty": {
+        "item": "minecraft:map",
+        "count": 1,
+        "price": 3,
+        "max_uses": 3
+      }
+    },
+    {
+      "id": "lisel",
+      "name": "Lisel",
+      "full_name": "Longsight Lisel",
+      "gender": "f",
+      "backstory": "She sees far, deep, beyond, into other lands.",
+      "specialty": {
+        "item": "minecraft:ender_eye",
+        "count": 1,
+        "price": 5,
+        "max_uses": 3
+      }
+    },
+    {
+      "id": "barnaby",
+      "name": "Barnaby",
+      "full_name": "Lucky Barnaby",
+      "gender": "m",
+      "backstory": "He has fallen off three cliffs and into two caves and walked away every time, and credits it all to a rabbit's foot.",
+      "specialty": {
+        "item": "minecraft:rabbit_foot",
+        "count": 1,
+        "price": 3,
+        "max_uses": 4
+      }
+    },
+    {
+      "id": "logan",
+      "name": "Logan",
+      "full_name": "Logan the Lamplighter",
+      "gender": "m",
+      "backstory": "He once lit the lamps of a great city each night, until it went dark for good and he took his lanterns on the road.",
+      "specialty": {
+        "item": "minecraft:lantern",
+        "count": 4,
+        "price": 2,
+        "max_uses": 4
+      }
+    },
+    {
+      "id": "hollis",
+      "name": "Hollis",
+      "full_name": "Greycloak Hollis",
+      "gender": "m",
+      "backstory": "He says little about where he's been, but his grey cloak smells of deep caves and things best left asleep.",
+      "specialty": {
+        "item": "minecraft:echo_shard",
+        "count": 1,
+        "price": 10,
+        "max_uses": 1
+      }
+    },
+    {
+      "id": "wren",
+      "name": "Wren",
+      "full_name": "Wren the Weaver",
+      "gender": "f",
+      "backstory": "She weaves tapestries of every village she visits, and her loom has more stories in it than any library.",
+      "specialty": {
+        "item": "minecraft:painting",
+        "count": 1,
+        "price": 2,
+        "max_uses": 3
+      }
+    },
+    {
+      "id": "dagny",
+      "name": "Dagny",
+      "full_name": "Saltwind Dagny",
+      "gender": "f",
+      "backstory": "She sailed the cold northern seas until a storm took her ship, and now trades what the tide gives her.",
+      "specialty": {
+        "item": "minecraft:nautilus_shell",
+        "count": 1,
+        "price": 4,
+        "max_uses": 3
+      }
+    },
+    {
+      "id": "emeric",
+      "name": "Emeric",
+      "full_name": "Emeric the Scribe",
+      "gender": "m",
+      "backstory": "He copies letters and records for villages that have no one to write them, and remembers every word he's set down.",
+      "specialty": {
+        "item": "minecraft:writable_book",
+        "count": 1,
+        "price": 3,
+        "max_uses": 3
+      }
+    },
+    {
+      "id": "nell",
+      "name": "Nell",
+      "full_name": "Nell of the Roads",
+      "gender": "f",
+      "backstory": "She knows every crossroad for a hundred days' walk and has never once needed to ask the way.",
+      "specialty": {
+        "item": "minecraft:compass",
+        "count": 1,
+        "price": 3,
+        "max_uses": 3
+      }
+    },
+    {
+      "id": "orrin",
+      "name": "Orrin",
+      "full_name": "Muddy Orrin",
+      "gender": "m",
+      "backstory": "He makes his home in the swamps and is happiest knee-deep in mud, among the frogs he raises.",
+      "specialty": {
+        "item": "minecraft:tadpole_bucket",
+        "count": 1,
+        "price": 5,
+        "max_uses": 2
+      }
+    },
+    {
+      "id": "robbie",
+      "name": "Robbie",
+      "full_name": "Robbie of the Rooks",
+      "gender": "m",
+      "backstory": "He grew up in a cliffside village where the rooks outnumbered the people, and still gathers the feathers they leave behind.",
+      "specialty": {
+        "item": "minecraft:feather",
+        "count": 16,
+        "price": 1,
+        "max_uses": 4
+      }
+    },
+    {
+      "id": "ezra",
+      "name": "Ezra",
+      "full_name": "Ezra of Blackwater",
+      "gender": "m",
+      "backstory": "He comes from a village on a dark lake where the water glows at night, and still keeps a pet from its shallows.",
+      "specialty": {
+        "item": "minecraft:axolotl_bucket",
+        "count": 1,
+        "price": 6,
+        "max_uses": 2
+      }
+    },
+    {
+      "id": "lottie",
+      "name": "Lottie",
+      "full_name": "Lottie the Herbwife",
+      "gender": "f",
+      "backstory": "She knows a cure for nearly every ill and a seed for nearly every soil, and is wary of anyone who knows neither.",
+      "specialty": {
+        "item": "minecraft:torchflower_seeds",
+        "count": 1,
+        "price": 3,
+        "max_uses": 3
+      }
+    },
+    {
+      "id": "arlo",
+      "name": "Arlo",
+      "full_name": "Arlo the Sage",
+      "gender": "m",
+      "backstory": "He spent twenty years studying under a mountain hermit, and there's little about the world he can't explain if you give him the time.",
+      "specialty": {
+        "item": "minecraft:experience_bottle",
+        "count": 3,
+        "price": 3,
+        "max_uses": 4
+      }
+    },
+    {
+      "id": "arin",
+      "name": "Arin",
+      "full_name": "Mother Arin",
+      "gender": "f",
+      "backstory": "She raised nine children on the road, and now mothers every village she passes through whether they like it or not.",
+      "specialty": {
+        "item": "minecraft:cake",
+        "count": 1,
+        "price": 3,
+        "max_uses": 2
+      }
+    },
+    {
+      "id": "maren",
+      "name": "Maren",
+      "full_name": "Many-Pockets Maren",
+      "gender": "f",
+      "backstory": "Nobody knows how many pockets her coat has, and she has never been caught without the thing you need.",
+      "specialty": {
+        "item": "minecraft:bundle",
+        "count": 1,
+        "price": 4,
+        "max_uses": 2
+      }
+    },
+    {
+      "id": "ignatio",
+      "name": "Ignatio",
+      "full_name": "Ignatio the Fire-Eater",
+      "gender": "m",
+      "backstory": "He learned to swallow fire at village fairs, and still puts on a small show for anyone who buys something.",
+      "specialty": {
+        "item": "minecraft:blaze_rod",
+        "count": 1,
+        "price": 5,
+        "max_uses": 3
+      }
+    },
+    {
+      "id": "trevor",
+      "name": "Trevor",
+      "full_name": "Trevor the Thinker",
+      "gender": "m",
+      "backstory": "He's always turning some puzzle over in his head, and will happily think through any problem you bring him until it's solved.",
+      "specialty": {
+        "item": "minecraft:redstone",
+        "count": 8,
+        "price": 2,
+        "max_uses": 4
+      }
+    },
+    {
+      "id": "birchie",
+      "name": "Birchie",
+      "full_name": "Birchie Forrest",
+      "gender": "m",
+      "backstory": "He plants a tree in every village he passes through, and loves coming back to see how tall they've grown.",
+      "specialty": {
+        "item": "minecraft:cherry_sapling",
+        "count": 1,
+        "price": 2,
+        "max_uses": 4
+      }
+    },
+    {
+      "id": "jory",
+      "name": "Jory",
+      "full_name": "Halfpenny Jory",
+      "gender": "m",
+      "backstory": "He haggles hard over every half penny, and always knows exactly what a thing is worth and what he'll pay for it.",
+      "specialty": {
+        "item": "minecraft:golden_carrot",
+        "count": 3,
+        "price": 2,
+        "max_uses": 4
+      }
+    },
+    {
+      "id": "sable",
+      "name": "Sable",
+      "full_name": "Silent Sable",
+      "gender": "f",
+      "backstory": "She speaks only when she must and walks where no one hears her, and goes from one end of the land to the other faster than any.",
+      "specialty": {
+        "item": "minecraft:ender_pearl",
+        "count": 1,
+        "price": 3,
+        "max_uses": 3
+      }
+    },
+    {
+      "id": "mateo",
+      "name": "Mateo",
+      "full_name": "Mossback Mateo",
+      "gender": "m",
+      "backstory": "He's spent so long in the deep forests that moss grows on his pack, and he swears it keeps him company.",
+      "specialty": {
+        "item": "minecraft:moss_block",
+        "count": 4,
+        "price": 1,
+        "max_uses": 4
+      }
+    },
+    {
+      "id": "ilka",
+      "name": "Ilka",
+      "full_name": "Ilka of the Springs",
+      "gender": "f",
+      "backstory": "She tends the hidden springs of the hills and says clean water is worth more than any emerald.",
+      "specialty": {
+        "item": "minecraft:sponge",
+        "count": 1,
+        "price": 4,
+        "max_uses": 3
+      }
+    },
+    {
+      "id": "gideon",
+      "name": "Gideon",
+      "full_name": "Gideon the Tall",
+      "gender": "m",
+      "backstory": "He stands a head above anyone he's met and once helped raise the bell tower of a village that has since forgotten him.",
+      "specialty": {
+        "item": "minecraft:scaffolding",
+        "count": 8,
+        "price": 1,
+        "max_uses": 4
+      }
+    },
+    {
+      "id": "perpetua",
+      "name": "Perpetua",
+      "full_name": "Eternal Perpetua",
+      "gender": "f",
+      "backstory": "She claims to have died twice and come back each time, and nobody who has met her is quite sure she's joking.",
+      "specialty": {
+        "item": "minecraft:totem_of_undying",
+        "count": 1,
+        "price": 32,
+        "max_uses": 1
+      }
+    },
+    {
+      "id": "rafe",
+      "name": "Rafe",
+      "full_name": "Rafe the Candlemaker",
+      "gender": "m",
+      "backstory": "He makes candles from the wax of wild hives, and says a lit candle in a window has saved more travellers than any sword.",
+      "specialty": {
+        "item": "minecraft:candle",
+        "count": 4,
+        "price": 1,
+        "max_uses": 4
+      }
+    },
+    {
+      "id": "silas",
+      "name": "Silas",
+      "full_name": "Silas the Dyer",
+      "gender": "m",
+      "backstory": "His hands are stained a different colour every season, and he can name a hundred shades of blue.",
+      "specialty": {
+        "item": "minecraft:lapis_lazuli",
+        "count": 8,
+        "price": 2,
+        "max_uses": 3
+      }
+    },
+    {
+      "id": "alden",
+      "name": "Alden",
+      "full_name": "Alden the Wise",
+      "gender": "m",
+      "backstory": "He has read every book he could carry and many he couldn't, and gives advice whether or not it was asked for.",
+      "specialty": {
+        "item": "minecraft:bookshelf",
+        "count": 4,
+        "price": 3,
+        "max_uses": 3
+      }
+    },
+    {
+      "id": "bastian",
+      "name": "Bastian",
+      "full_name": "Bastian One-Eye",
+      "gender": "m",
+      "backstory": "He lost an eye to a drowned's trident on a sunken ship, and came back up with a treasure he still won't talk about.",
+      "specialty": {
+        "item": "minecraft:heart_of_the_sea",
+        "count": 1,
+        "price": 32,
+        "max_uses": 1
+      }
+    },
+    {
+      "id": "iris",
+      "name": "Iris",
+      "full_name": "Rainy Iris",
+      "gender": "f",
+      "backstory": "Storms seem to follow her wherever she goes, and she has learned to stop minding the lightning.",
+      "specialty": {
+        "item": "minecraft:lightning_rod",
+        "count": 1,
+        "price": 2,
+        "max_uses": 3
+      }
+    },
+    {
+      "id": "caspar",
+      "name": "Caspar",
+      "full_name": "Caspar the Collector",
+      "gender": "m",
+      "backstory": "He digs through ruins for the broken pots of peoples long gone, and can tell you the story painted on every shard.",
+      "specialty": {
+        "item": "minecraft:prize_pottery_sherd",
+        "count": 1,
+        "price": 6,
+        "max_uses": 2
+      }
+    },
+    {
+      "id": "sophia",
+      "name": "Sophia",
+      "full_name": "Songbird Sophia",
+      "gender": "f",
+      "backstory": "She sings for her supper in every village she visits, and some say the birds go quiet to listen.",
+      "specialty": {
+        "item": "minecraft:music_disc_cat",
+        "count": 1,
+        "price": 8,
+        "max_uses": 1
+      }
+    },
+    {
+      "id": "tibor",
+      "name": "Tibor",
+      "full_name": "Tibor the Bear",
+      "gender": "m",
+      "backstory": "He's as big as a bear and gentle as a lamb, and once shared a cave for a winter with a family of bees.",
+      "specialty": {
+        "item": "minecraft:honeycomb",
+        "count": 4,
+        "price": 2,
+        "max_uses": 4
+      }
+    },
+    {
+      "id": "greta",
+      "name": "Greta",
+      "full_name": "Greta from the Mountains",
+      "gender": "f",
+      "backstory": "She came down from the high snowy peaks to see the world, and finds the lowlands far too warm.",
+      "specialty": {
+        "item": "minecraft:powder_snow_bucket",
+        "count": 1,
+        "price": 3,
+        "max_uses": 3
+      }
+    },
+    {
+      "id": "lucan",
+      "name": "Lucan",
+      "full_name": "Lucan the Sailor",
+      "gender": "m",
+      "backstory": "He crewed merchant ships for years before trading the sea for the road.",
+      "specialty": {
+        "item": "minecraft:turtle_egg",
+        "count": 1,
+        "price": 6,
+        "max_uses": 2
+      }
+    }
+  ]
+}

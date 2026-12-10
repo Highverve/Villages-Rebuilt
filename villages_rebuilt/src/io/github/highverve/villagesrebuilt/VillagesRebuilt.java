@@ -49,6 +49,7 @@ public final class VillagesRebuilt {
                     e -> e.enqueueWork(io.github.highverve.villagesrebuilt.ui.Net::clientItems));
         }
         var bus = NeoForge.EVENT_BUS;
+        bus.addListener(net.neoforged.neoforge.event.AddReloadListenerEvent.class, e -> e.addListener(Traders.loader()));
         bus.addListener(EventPriority.HIGH, false, net.neoforged.neoforge.event.ServerChatEvent.class, ChatAnswers::onChat);
         bus.addListener(net.neoforged.neoforge.event.RegisterCommandsEvent.class, ChatAnswers::onCommands);
         bus.addListener(EventPriority.HIGH, false, PlayerInteractEvent.RightClickBlock.class, Keys::onRightClickBell);
@@ -68,6 +69,7 @@ public final class VillagesRebuilt {
         bus.addListener(EventPriority.NORMAL, false, net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post.class,
                 Livestock::onHurt);
         bus.addListener(EventPriority.NORMAL, false, LivingDeathEvent.class, Livestock::onDeath);
+        bus.addListener(EventPriority.NORMAL, false, LivingDeathEvent.class, Traders::onDeath);
         bus.addListener(EventPriority.LOWEST, false, net.neoforged.neoforge.event.entity.living.MobDespawnEvent.class,
                 Livestock::onDespawn);
         bus.addListener(EventPriority.LOW, false, net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Pre.class,
@@ -105,6 +107,16 @@ public final class VillagesRebuilt {
                 Conversions::onJoin);
         bus.addListener(EventPriority.HIGH, false, net.neoforged.neoforge.event.entity.EntityJoinLevelEvent.class,
                 Zombies::onJoin);
+        bus.addListener(EventPriority.HIGH, false, net.neoforged.neoforge.event.entity.EntityJoinLevelEvent.class,
+                Traders::onJoin);
+        bus.addListener(EventPriority.NORMAL, false, net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent.class,
+                Traders::onLeave);
+        bus.addListener(EventPriority.NORMAL, false, net.neoforged.neoforge.event.entity.player.TradeWithVillagerEvent.class,
+                e -> {
+                    if (e.getAbstractVillager() instanceof net.minecraft.world.entity.npc.WanderingTrader wt && !wt.level().isClientSide()) {
+                        Traders.meet(wt, e.getEntity());
+                    }
+                });
         bus.addListener(EventPriority.LOW, false, net.neoforged.neoforge.event.entity.EntityJoinLevelEvent.class,
                 Gender::onJoin);
         bus.addListener(EventPriority.HIGH, false, net.neoforged.neoforge.event.entity.EntityJoinLevelEvent.class,
@@ -240,6 +252,7 @@ public final class VillagesRebuilt {
             Threats.clear();
             Hordes.clear();
             GolemMending.clear();
+            Neighbours.clear();
             Crowd.clear();
             Crimes.clearBells();
             Crops.clear();
@@ -260,6 +273,7 @@ public final class VillagesRebuilt {
             timed("GuardWeapons.tick", () -> GuardWeapons.tick(e.getServer()));
             timed("Armory.tick", () -> Armory.tick(e.getServer()));
             timed("Workshops.tick", () -> Workshops.tick(e.getServer()));
+            timed("Family.tick", () -> Family.tick(e.getServer()));
             timed("GolemMending.tick", () -> GolemMending.tick(e.getServer()));
             timed("Births.tick", () -> Births.tick(e.getServer()));
             timed("Requests.tick", () -> Requests.tick(e.getServer()));

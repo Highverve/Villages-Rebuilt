@@ -506,8 +506,12 @@ public final class VillagesRebuiltApi {
                 parts.add(extra);
             }
         }
+        String trader = Traders.status(mob);
+        if (!trader.isEmpty()) {
+            parts.add(trader);
+        }
         String g = Gender.of(mob);
-        if (g != null && mob instanceof net.minecraft.world.entity.npc.Villager) {
+        if (g != null && (mob instanceof net.minecraft.world.entity.npc.Villager || !trader.isEmpty())) {
             parts.add(mob.isBaby() ? (g.equals("f") ? "You're a girl." : "You're a boy.")
                     : (g.equals("f") ? "You're a woman." : "You're a man."));
         }

@@ -1,6 +1,7 @@
 package io.github.highverve.villagesrebuilt;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
@@ -62,6 +63,11 @@ final class Standing {
                     names().remove(k);
                     name = null;
                 }
+                String spoken = name == null ? Neighbours.spokenOf(level, Neighbours.startAt(level, main)) : null;
+                if (spoken != null) {
+                    name = spoken; // heard of before it was found: the name it's known by, waystone or not
+                    names().put(k, name);
+                }
                 if (name == null) {
                     name = WaystoneCompat.nameNear(level, main.getX(), main.getZ(), 128);
                     if (name == null) {
@@ -92,7 +98,8 @@ final class Standing {
         if (!level.hasChunkAt(main) || !(level.getBlockState(main).getBlock() instanceof net.minecraft.world.level.block.BellBlock)) {
             return "the village";
         }
-        String n = Settlements.randomName();
+        ChunkPos start = Neighbours.startAt(level, main);
+        String n = start != null ? Neighbours.name(level, start) : Settlements.randomName();
         Standing.names().put(k, n);
         LifeState.save();
         VillagesRebuilt.LOG.info("[villages_rebuilt] Named the village at {} {}", main.toShortString(), n);

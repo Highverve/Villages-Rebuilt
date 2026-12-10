@@ -38,7 +38,7 @@ final class Bonds {
         return null;
     }
 
-    private static boolean hasKind(Mob m, String kind) {
+    static boolean hasKind(Mob m, String kind) {
         for (Tag t : list(m)) {
             if (((CompoundTag) t).getString("kind").equals(kind)) {
                 return true;
@@ -47,7 +47,7 @@ final class Bonds {
         return false;
     }
 
-    private static void link(Mob a, Mob b, String kind) {
+    static void link(Mob a, Mob b, String kind) {
         for (Mob[] pair : new Mob[][] {{a, b}, {b, a}}) {
             ListTag l = list(pair[0]);
             l.removeIf(t -> ((CompoundTag) t).getUUID("id").equals(pair[1].getUUID()));
@@ -94,7 +94,8 @@ final class Bonds {
             if (!friend) {
                 link(mob, o, "friend");
                 friend = true;
-            } else if (!partner && rng.nextDouble() < 0.35 && !hasKind(o, "partner") && Gender.couple(mob, o)) {
+            } else if (!partner && rng.nextDouble() < 0.35 && !hasKind(o, "partner") && Gender.couple(mob, o)
+                    && !Family.related(mob, o)) {
                 link(mob, o, "partner");
                 partner = true;
                 if (rng.nextDouble() < 0.5) {
@@ -105,6 +106,29 @@ final class Bonds {
                 rival = true;
             }
         }
+    }
+
+    /** The partner's UUID, or null. */
+    static UUID partnerId(Mob m) {
+        for (Tag t : list(m)) {
+            CompoundTag c = (CompoundTag) t;
+            if (c.getString("kind").equals("partner")) {
+                return c.getUUID("id");
+            }
+        }
+        return null;
+    }
+
+    /** The partner's name (current if they're about), or null. */
+    static String partnerName(Mob m) {
+        for (Tag t : list(m)) {
+            CompoundTag c = (CompoundTag) t;
+            if (c.getString("kind").equals("partner")) {
+                Entity e = m.level() instanceof ServerLevel l ? l.getEntity(c.getUUID("id")) : null;
+                return e != null ? e.getName().getString() + (e.isAlive() ? "" : " (passed away)") : c.getString("name");
+            }
+        }
+        return null;
     }
 
     private static boolean bondedTo(Mob a, Mob b) {

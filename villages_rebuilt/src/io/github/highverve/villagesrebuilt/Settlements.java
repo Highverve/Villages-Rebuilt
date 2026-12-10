@@ -493,15 +493,20 @@ final class Settlements {
             "vale", "ton", "bury", "hollow", "moor", "croft", "fell", "worth", "ridge"};
 
     static String randomName() {
+        return randomName(RNG);
+    }
+
+    /** A new village name, from this random source (seeded: the same name each time), not one already in use. */
+    static String randomName(Random rng) {
         for (int i = 0; i < 20; i++) {
-            String n = FRONT[RNG.nextInt(FRONT.length)] + BACK[RNG.nextInt(BACK.length)];
+            String n = FRONT[rng.nextInt(FRONT.length)] + BACK[rng.nextInt(BACK.length)];
             String fn = n;
             if (all().stream().noneMatch(s -> s.name.equalsIgnoreCase(fn))
                     && Standing.names().values().stream().noneMatch(fn::equalsIgnoreCase)) {
                 return n;
             }
         }
-        return FRONT[RNG.nextInt(FRONT.length)] + BACK[RNG.nextInt(BACK.length)];
+        return FRONT[rng.nextInt(FRONT.length)] + BACK[rng.nextInt(BACK.length)];
     }
 
     /** "Highverve founded Ashford 3 days ago" for a founded village; null for the world's own. */

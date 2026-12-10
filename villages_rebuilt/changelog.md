@@ -15,7 +15,7 @@
 - An Elder who becomes a guard (or is otherwise no longer a villager) gives up the place to the next eldest at once, instead of days later.
 - Houses for sale now include modded village houses (ChoiceTheorem's Overhauled Village and others), not just vanilla's.
 - Talk sub-pages (Affairs, Houses, Commission, Play, a fine) show Back only: Talk and Leave stay on the main page.
-- Ledger, Villagers page: the Elder, the Advisor and title-holders are listed first, in that order.
+- The Ledger's Villagers page is now Folk, under headings: Village (the Elder, the Advisor and title-holders first, in that order), Guards (standing guards; the night levy stay with the village), Families (each couple and their children) and Travellers (the wandering traders you've met, with their visits and regard, and any who died).
 - The talk box shows how the villager regards you (top right: green above zero, red below).
 - Horde nights: when enough monsters (12 by default) get inside the walls at night, the Marshal or Elder sounds the bell; everyone goes indoors and the doors of their houses (within 12 blocks of a bed) are barricaded until dawn. Zombies batter at barricaded doors but can't break them. Settings: Horde Alarm, Horde Size.
 - Spatial GUI: the talk box stays put when the view moves. Screens are named for its screen list (VillagesRebuiltDialogue, VillagesRebuiltLedger, VillagesRebuiltChoice, VillagesRebuiltProfile, VillagesRebuiltSettings).
@@ -43,6 +43,10 @@
 - Expeditions bring back more, to keep the workshops going: 8-14 finds a trip (was 5-10); mining parties find ore three times as often and bring it back by the handful (2-5 a find), and sift a little flint from the gravel; hunting parties bring back two animals' worth a find. The Emerald Mines, trading and dungeon raids are unchanged.
 - A village of 20 or more sends up to two expeditions of its own a day (when no player is its Voyager).
 - A full jail makes room for a caught zombie villager: the monster held longest is put to death early and the zombie villager takes its cell (never a player or another zombie villager).
+- Wandering traders: the world has four, each with a name of their own from a traders' list (Old Marek, Saffi of the Oasis, Wenna of Willows, ...), named by a title or a calling rather than a surname. Each has a backstory the AI starts from, and a specialty item only they sell. They're all in data/villages_rebuilt/wandering_traders/, so a datapack or another mod can change them, add more, or take some out. Whoever turns up is one of them, the same person every visit, so Village Voices remembers them from village to village. One who dies is gone for good, and a new trader with a new name takes their place.
+- Villages are named before anyone visits: each village knows its nearest neighbours by name (Village Details, with how far and which way), and a village you've heard of has that name when you get there. Setting: Neighbour Villages (3).
+- A world village's families are worked out the first time it's seen: a woman and a man sharing a house are a couple, the village's children are theirs (two at most to a couple), and someone living alone may be a couple's grown child. Relatives are never paired, here or when villagers find partners later. A villager's page shows their partner and children.
+- A named wandering trader keeps what they think of you between visits.
 
 ## 1.0.0
 - First release.

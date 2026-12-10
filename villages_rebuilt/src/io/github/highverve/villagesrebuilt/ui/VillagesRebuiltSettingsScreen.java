@@ -191,6 +191,7 @@ public final class VillagesRebuiltSettingsScreen extends Screen {
         t.num("hordeSize", "Horde Size", 3, 60, 1, v -> (int) v + " monsters", "How many monsters inside the walls (or the village, with no palisade) sound the horde alarm.");
         t.flag("rumors", "Rumors", "Banishments and killings become rumors other towns have heard.");
         t.flag("expeditions", "Expeditions", "Villages send out expeditions once they're big enough.");
+        t.num("neighbourVillages", "Neighbour Villages", 1, 8, 1, v -> (int) v + " villages", "How many of the nearest villages each village knows by name (shown in Village Details), named before anyone visits them.");
         t.flag("workshops", "Village Work", "Each morning villagers work their trade with what the village has: smiths smelt ore and make armor and swords for the Armory, butchers cook, farmers, fishermen and shepherds bring in food and wool.");
         t.flag("disposal", "Tidying Up", "Villagers pick up what's left lying about the village and put it away: weapons and armor in the Armory, food in the supplies, the rest in Disposal.");
         t.adv();
