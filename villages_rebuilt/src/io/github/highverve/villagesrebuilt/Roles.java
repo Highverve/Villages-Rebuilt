@@ -180,6 +180,7 @@ final class Roles {
             return supplies(level, bell, p) ? null : SUPPLIES_NEED;
         }
         String role = action.equals("store:expeditions") ? VOYAGER
+                : action.equals("store:armory") ? MARSHAL
                 : action.startsWith("path:") ? WAYMASTER
                 : action.startsWith("pal:") ? WALLWARDEN
                 : action.startsWith("dec:") ? PLANNER

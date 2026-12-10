@@ -148,6 +148,20 @@ final class Elder {
             if (e != null && !e.isAlive()) {
                 all().remove(k);
                 r = null;
+            } else if (e != null && !(e instanceof Villager)) {
+                // no longer a villager (took up arms as a guard, or was turned): the next eldest speaks for the town
+                all().remove(k);
+                VillagesRebuilt.LOG.info("[villages_rebuilt] {} is no longer a villager; {} needs a new elder", r.name, r.place);
+                String was = r.name, place = r.place;
+                r = null;
+                Villager next = oldest(level, bell, null);
+                if (next != null) {
+                    String msg = Msg.g(was) + " has left the elder's place in " + place + ". " + Msg.g(next.getName().getString())
+                            + " is the new elder.";
+                    for (ServerPlayer pl : level.getEntitiesOfClass(ServerPlayer.class, new AABB(bell).inflate(128, 64, 128))) {
+                        pl.sendSystemMessage(Msg.of(msg));
+                    }
+                }
             } else if (awol(level, mainBell, k, r, e)) {
                 r = all().get(k);
             }
@@ -198,6 +212,14 @@ final class Elder {
 
     static void onDeath(Villager v, ServerLevel level) {
         onDeath(v.getUUID(), v.getName().getString(), level);
+    }
+
+    /** No longer a villager (became a guard): gives up the elder's place at once; the next eldest is chosen when asked. */
+    static void stepDown(Villager v) {
+        if (all().values().removeIf(r -> r.id.equals(v.getUUID().toString()))) {
+            VillagesRebuilt.LOG.info("[villages_rebuilt] {} gave up the elder's place", v.getName().getString());
+            LifeState.save();
+        }
     }
 
     /** The villager with this UUID has died (as a villager, or as the zombie villager they'd become). */

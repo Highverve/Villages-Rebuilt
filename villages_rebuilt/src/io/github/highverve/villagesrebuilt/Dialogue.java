@@ -208,7 +208,9 @@ final class Dialogue {
         if (say != null) {
             line = say;
         }
-        replies.add(new String[] {"bye", "Leave", ""});
+        if (!replies.stream().anyMatch(rp -> rp[0].equals("back") || rp[0].equals("affairs") && rp[1].equals("Back"))) {
+            replies.add(new String[] {"bye", "Leave", ""}); // the main page only: sub-pages have Back
+        }
         OPEN.put(p.getUUID(), new Talk(mob.getUUID(), page));
         Net.talk(p, mob, line, replies, regard);
     }

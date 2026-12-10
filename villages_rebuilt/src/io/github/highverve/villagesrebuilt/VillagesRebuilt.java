@@ -239,6 +239,7 @@ public final class VillagesRebuilt {
             Auxiliary.clear();
             Threats.clear();
             Hordes.clear();
+            GolemMending.clear();
             Crowd.clear();
             Crimes.clearBells();
             Crops.clear();
@@ -257,6 +258,9 @@ public final class VillagesRebuilt {
             timed("Gifts.tick", () -> Gifts.tick(e.getServer()));
             timed("Guards.tick", () -> Guards.tick(e.getServer()));
             timed("GuardWeapons.tick", () -> GuardWeapons.tick(e.getServer()));
+            timed("Armory.tick", () -> Armory.tick(e.getServer()));
+            timed("Workshops.tick", () -> Workshops.tick(e.getServer()));
+            timed("GolemMending.tick", () -> GolemMending.tick(e.getServer()));
             timed("Births.tick", () -> Births.tick(e.getServer()));
             timed("Requests.tick", () -> Requests.tick(e.getServer()));
             timed("Crimes.tick", () -> Crimes.tick(e.getServer()));

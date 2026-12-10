@@ -23,8 +23,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 
 /**
- * The night levy: on a night when monsters come into the village, villagers take up swords beside the guards (a
- * fifth of the village, more the more monsters there are, up to half). At dawn, once it's quiet again (or by mid
+ * The night levy: on a night when monsters come into the village, villagers take up swords from the Armory beside the
+ * guards (a fifth of the village, more the more monsters there are, up to half; none once the Armory has no swords). At dawn, once it's quiet again (or by mid
  * morning regardless), each lays the sword down and is again exactly who they were: same villager, same trade,
  * home, family and friends.
  */
@@ -99,8 +99,22 @@ final class Militia {
         }
     }
 
+    /** Villages already told tonight that their Armory has no swords: village key -> day. */
+    private static final java.util.Map<String, Long> NO_SWORDS = new java.util.HashMap<>();
+
     private static void raise(ServerLevel level, Villager v, BlockPos bell) {
+        ItemStack sword = Armory.takeWeapon(level, bell);
+        if (sword.isEmpty()) {
+            long night = (level.getDayTime() + 12000L) / 24000L;
+            if (!Long.valueOf(night).equals(NO_SWORDS.put(Builds.vkey(level, bell), night))) {
+                tell(level, bell, "The Armory of " + Msg.g(Standing.placeName(level, bell))
+                        + " has no swords left: nobody can be levied tonight.");
+            }
+            return;
+        }
         if (!(GuardCompat.type().create(level) instanceof Mob guard)) {
+            Armory.box(level, bell).addItem(sword);
+            Armory.box(level, bell).setChanged();
             return;
         }
         CompoundTag saved = v.saveWithoutId(new CompoundTag());
@@ -108,8 +122,7 @@ final class Militia {
         saved.remove("SleepingY");
         saved.remove("SleepingZ");
         guard.copyPosition(v);
-        guard.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
-        guard.setDropChance(EquipmentSlot.MAINHAND, 0f);
+        guard.setItemSlot(EquipmentSlot.MAINHAND, sword); // from the Armory, and back there at dawn
         GuardCompat.setVariant(guard, v.getVillagerData().getType().toString());
         guard.setPersistenceRequired();
         if (v.hasCustomName()) {
@@ -124,6 +137,8 @@ final class Militia {
         }
         v.discard();
         if (!level.addFreshEntity(guard)) {
+            Armory.box(level, bell).addItem(sword);
+            Armory.box(level, bell).setChanged();
             Villager back = EntityType.VILLAGER.create(level);
             if (back != null) {
                 back.load(saved);
@@ -151,6 +166,7 @@ final class Militia {
             // what they think of people now, after the night
             v.getPersistentData().put("villages_rebuilt:regard", guard.getPersistentData().getCompound("villages_rebuilt:regard").copy());
         }
+        Armory.handBack(level, guard, bell);
         guard.discard();
         if (!level.addFreshEntity(v)) {
             VillagesRebuilt.LOG.warn("[villages_rebuilt] {} couldn't go back to being a villager", guard.getName().getString());
@@ -159,6 +175,6 @@ final class Militia {
         level.sendParticles(ParticleTypes.HAPPY_VILLAGER, v.getX(), v.getEyeY(), v.getZ(), 6, 0.3, 0.3, 0.3, 0);
         String who = v.getName().getString();
         VillagesRebuilt.LOG.info("[villages_rebuilt] {} laid down the sword", who);
-        tell(level, bell, Msg.g(who) + " lays down the sword and goes back to their day.");
+        tell(level, bell, Msg.g(who) + " returns the sword to the Armory and goes back to their day.");
     }
 }

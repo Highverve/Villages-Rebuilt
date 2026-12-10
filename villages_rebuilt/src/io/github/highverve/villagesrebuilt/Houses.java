@@ -75,6 +75,10 @@ final class Houses {
         return level.dimension().location() + "|" + bell.getX() + "," + bell.getY() + "," + bell.getZ();
     }
 
+    /** A village piece that's a home (with a bed in it, checked separately): by its template's path. */
+    private static final java.util.regex.Pattern HOUSE_PIECE = java.util.regex.Pattern.compile(
+            "/(houses?|homes?)/|_house|house_|longhouse|cottage|cabin|\\bhut|tipi");
+
     static String sizeOfTemplate(String id) {
         return id.contains("small") ? "small" : id.contains("big") || id.contains("large") ? "large" : "medium";
     }
@@ -102,8 +106,8 @@ final class Houses {
                     continue;
                 }
                 String id = pp.getElement().toString();
-                if (!id.contains("/houses/") || !id.contains("_house")) {
-                    continue;
+                if (!HOUSE_PIECE.matcher(id).find()) {
+                    continue; // vanilla's .../houses/plains_small_house_1, CTOV's .../house/med_2, huts, tipis...
                 }
                 BoundingBox box = piece.getBoundingBox();
                 List<BlockPos> beds = allBeds.stream().filter(box::isInside).toList();

@@ -32,7 +32,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
- * The village keys: a Supplies Key, an Expedition Key and a Treasury Key. Raiders drop them (evokers often). With one
+ * The village keys: a Supplies Key, an Expedition Key, an Armory Key and a Treasury Key. Raiders drop them (evokers often). With one
  * in hand, sneak and use a village bell to open that store; the key is used up, unless you may open it anyway. Or sell
  * a key back to the village's Elder.
  */
@@ -40,7 +40,8 @@ final class Keys {
     private Keys() {
     }
 
-    static final String SUPPLIES = Storehouse.SUPPLIES, EXPEDITIONS = Storehouse.EXPEDITIONS, TREASURY = "treasury";
+    static final String SUPPLIES = Storehouse.SUPPLIES, EXPEDITIONS = Storehouse.EXPEDITIONS, TREASURY = "treasury",
+            ARMORY = Storehouse.ARMORY;
 
     /** A key: which store it opens, and a line saying how to use it. */
     static final class KeyItem extends Item {
@@ -63,6 +64,7 @@ final class Keys {
         return switch (kind) {
             case SUPPLIES -> "Supplies chest";
             case EXPEDITIONS -> "Expeditions chest";
+            case ARMORY -> "Armory";
             default -> "Treasury";
         };
     }
@@ -73,9 +75,10 @@ final class Keys {
     }
 
     static ItemStack random(net.minecraft.util.RandomSource r) {
-        return new ItemStack(switch (r.nextInt(3)) {
+        return new ItemStack(switch (r.nextInt(4)) {
             case 0 -> ModItems.SUPPLIES_KEY.get();
             case 1 -> ModItems.EXPEDITION_KEY.get();
+            case 2 -> ModItems.ARMORY_KEY.get();
             default -> ModItems.TREASURY_KEY.get();
         });
     }
@@ -156,6 +159,7 @@ final class Keys {
         return switch (kind) {
             case SUPPLIES -> Roles.supplies(level, bell, p);
             case EXPEDITIONS -> Roles.can(level, bell, p, Roles.VOYAGER);
+            case ARMORY -> Roles.can(level, bell, p, Roles.MARSHAL);
             default -> Roles.can(level, bell, p, Roles.TREASURER);
         };
     }
@@ -210,7 +214,8 @@ final class Keys {
         Hoard.stock(level, at, kind);
         Storehouse.Box box = Storehouse.box(level, at, kind);
         java.util.Map<String, Integer> before = theft ? Heists.count(box) : java.util.Map.of();
-        Storehouse.open(p, level, at, kind, place + ": " + (kind.equals(SUPPLIES) ? "Supplies" : "Expeditions"));
+        Storehouse.open(p, level, at, kind, place + ": " + (kind.equals(SUPPLIES) ? "Supplies"
+                : kind.equals(ARMORY) ? "Armory" : "Expeditions"));
         if (theft) {
             Heists.begin(level, p, main, kind, box, before);
         }

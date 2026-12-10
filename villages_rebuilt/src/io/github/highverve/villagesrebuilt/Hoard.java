@@ -82,7 +82,12 @@ final class Hoard {
         RandomSource r = level.getRandom();
         List<ItemStack> add = new ArrayList<>();
         try {
-            if (last == null) {
+            if (kind.equals(Storehouse.ARMORY)) {
+                if (last != null) {
+                    return; // stocked once; after that it's what the village makes and finds
+                }
+                add.addAll(armory(r));
+            } else if (last == null) {
                 add.addAll(kind.equals(Storehouse.SUPPLIES) ? supplies(level, main, r, false) : expedition(level, main, r, false));
             } else if (today > last && Storehouse.slotsUsed(level, at, kind) < 40) {
                 for (long d = 0; d < Math.min(3, today - last); d++) {
@@ -122,6 +127,21 @@ final class Hoard {
             stock(level, at, kind);
         }
         return true;
+    }
+
+    /** A world village's Armory: three to seven iron swords and two or three sets of leather armor. */
+    private static List<ItemStack> armory(RandomSource r) {
+        List<ItemStack> out = new ArrayList<>();
+        for (int i = between(r, 3, 7); i > 0; i--) {
+            out.add(new ItemStack(Items.IRON_SWORD));
+        }
+        for (int i = between(r, 2, 3); i > 0; i--) {
+            out.add(new ItemStack(Items.LEATHER_HELMET));
+            out.add(new ItemStack(Items.LEATHER_CHESTPLATE));
+            out.add(new ItemStack(Items.LEATHER_LEGGINGS));
+            out.add(new ItemStack(Items.LEATHER_BOOTS));
+        }
+        return out;
     }
 
     // ---------------------------------------------------------------- supplies

@@ -472,7 +472,7 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
         if (words > 0.02f) {
             int al = Math.max(4, (int) (words * 255)) << 24;
             g.drawString(font, talk.name(), x + PAD, ty0, al | 0xE0B050, false);
-            if (!asking && !ids.contains("back")) { // the main page: how they regard you, top right
+            if (!asking && ids.contains("bye")) { // the main page: how they regard you, top right
                 int r = talk.regard();
                 String rs = r > 0 ? "+" + r : Integer.toString(r);
                 int rc = r > 0 ? 0x6FD46F : r < 0 ? 0xE06060 : 0x9A9A9A;

@@ -34,6 +34,8 @@ final class Storehouse {
     static final String DISPOSAL = "disposal";
     /** What expeditions bring home. */
     static final String EXPEDITIONS = "expeditions";
+    /** Swords and armor for the guards (see {@link Armory}). */
+    static final String ARMORY = "armory";
 
     /** One chest, live while the server runs; written back into the state as it changes. */
     static final class Box extends SimpleContainer {

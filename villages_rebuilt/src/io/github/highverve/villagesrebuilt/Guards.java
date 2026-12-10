@@ -183,6 +183,7 @@ final class Guards {
         v.releasePoi(MemoryModuleType.MEETING_POINT);
         level.addFreshEntity(guard);
         level.sendParticles(ParticleTypes.HAPPY_VILLAGER, v.getX(), v.getY() + 1, v.getZ(), 12, 0.4, 0.6, 0.4, 0);
+        Elder.stepDown(v); // the guard is someone new to the game: the old record would wait days to notice
         v.discard();
         VillagesRebuilt.LOG.info("[villages_rebuilt] {} took up arms as a guard", guard.getName().getString());
         VillagesRebuiltApi.fire(guard, witness, "volunteer", weapon.getHoverName().getString());

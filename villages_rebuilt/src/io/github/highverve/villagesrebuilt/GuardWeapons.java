@@ -160,6 +160,25 @@ final class GuardWeapons {
                 && !(s.getItem() instanceof ArmorItem) && Gifts.weapon(s);
     }
 
+    /** The guard's melee weapon, in hand or at their belt (empty if they have none). */
+    static ItemStack meleeOf(ServerLevel level, Mob g) {
+        ItemStack hand = g.getMainHandItem();
+        if (melee(hand)) {
+            return hand;
+        }
+        ItemStack side = side(level, g);
+        return melee(side) ? side : ItemStack.EMPTY;
+    }
+
+    /** Gives the guard this melee weapon, where their old one was (in hand, or at their belt). */
+    static void setMelee(ServerLevel level, Mob g, ItemStack s) {
+        if (melee(g.getMainHandItem()) || g.getMainHandItem().isEmpty()) {
+            g.setItemSlot(EquipmentSlot.MAINHAND, s);
+        } else {
+            setSide(level, g, s); // the crossbow's in hand
+        }
+    }
+
     private static ItemStack side(ServerLevel level, Mob g) {
         CompoundTag tag = g.getPersistentData();
         if (!tag.contains(SIDE)) {

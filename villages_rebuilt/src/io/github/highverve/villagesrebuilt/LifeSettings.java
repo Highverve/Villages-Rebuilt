@@ -94,6 +94,8 @@ public final class LifeSettings {
     public boolean littering = true;
     /** Villagers pick up what's left lying about the village and put it in the storehouse's Disposal chest. */
     public boolean disposal = true;
+    /** Villagers work their trade once a day with what the village has (see Workshops). */
+    public boolean workshops = true;
     public int nightWatchKills = 3;
     /** Your standing in a village as a title (shown on the village bell in Jade, and known to villagers). */
     public boolean titles = true;

@@ -20,7 +20,7 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * The storehouse's Disposal chest. Things left lying about in a village are picked up by a villager who walks close by,
- * and put in it. What a player drops is left 30 seconds first (so a guard can see it as littering); what villagers
+ * and put away: weapons and armor in the Armory, food in the supplies (a stack of each at most), the rest in Disposal. What a player drops is left 30 seconds first (so a guard can see it as littering); what villagers
  * throw each other, and what they'd pick up for themselves anyway (food, seeds), is left alone. Every third midnight
  * the chest is emptied.
  */
@@ -29,7 +29,7 @@ final class Disposal {
     }
 
     /** How close a villager walks to a thing to take it. */
-    private static final double REACH = 2.5;
+    private static final double REACH = 3.5;
     /** Left this long when a player dropped it (Litter judges at 30 seconds). */
     private static final int PLAYER_AGE = 640, OTHER_AGE = 100;
 
@@ -80,9 +80,32 @@ final class Disposal {
                     continue;
                 }
                 BlockPos bell = Crimes.main(level, near);
-                Storehouse.Box box = Storehouse.box(level, bell, Storehouse.DISPOSAL);
-                box.addItem(stack.copy()); // what doesn't fit is thrown away with the rest
-                box.setChanged();
+                ItemStack rest = stack.copy();
+                if (Armory.belongs(rest)) {
+                    Storehouse.Box armory = Armory.box(level, bell);
+                    rest = armory.addItem(rest);
+                    armory.setChanged();
+                } else if (rest.has(net.minecraft.core.component.DataComponents.FOOD)) {
+                    // food to the supplies, up to a stack of each kind
+                    Storehouse.Box sup = Storehouse.box(level, bell, Storehouse.SUPPLIES);
+                    int have = 0;
+                    for (int i = 0; i < sup.getContainerSize(); i++) {
+                        if (ItemStack.isSameItemSameComponents(sup.getItem(i), rest)) {
+                            have += sup.getItem(i).getCount();
+                        }
+                    }
+                    int room = Math.min(rest.getCount(), rest.getMaxStackSize() - have);
+                    if (room > 0) {
+                        ItemStack left = sup.addItem(rest.split(room));
+                        rest.grow(left.getCount());
+                        sup.setChanged();
+                    }
+                }
+                if (!rest.isEmpty()) {
+                    Storehouse.Box box = Storehouse.box(level, bell, Storehouse.DISPOSAL);
+                    box.addItem(rest); // what doesn't fit is thrown away with the rest
+                    box.setChanged();
+                }
                 taker.take(ie, stack.getCount());
                 level.playSound(null, taker.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.NEUTRAL, 0.3f, 1f);
                 ie.discard();

@@ -61,7 +61,7 @@ import net.minecraft.world.phys.Vec3;
  * mining, foraging, hunting) or to the Emerald Mines. What they bring back comes from what that land really grows and
  * holds (its trees, ores, plants and animals, from any mod), into the Storehouse's Expeditions chest; the mines' emeralds
  * go to the treasury. They walk out of the village, are gone (stored) while away, and walk back in. Nobody dies; someone
- * may come back hurt, with less. One expedition a day. Sent by an Advisor, the Elder or the Voyager; a repeat sends the
+ * may come back hurt, with less. Up to three out at once. Sent by an Advisor, the Elder or the Voyager; a repeat sends the
  * same one every morning (waiting while there aren't enough villagers). With no player Voyager, the village sends its own
  * now and then: the Elder mostly to the mines, a villager Voyager anywhere.
  */
@@ -117,6 +117,8 @@ final class Expeditions {
         Trip trip;
         Plan repeat;
         long lastDay = -1, lastAuto = -1;
+        /** How many of its own the village sent on {@link #lastAuto} (two a day at 20 villagers). */
+        int autoToday;
         boolean toldPaused;
     }
 
@@ -359,9 +361,19 @@ final class Expeditions {
                     continue;
                 }
                 List<String> shows = dropsOf(level, (BlockState) en.getKey());
-                if (!shows.isEmpty()) { // what breaking it gives (raw iron, not iron ore; seeds from grass)
+                if (shows.isEmpty()) {
+                    continue;
+                }
+                // what breaking it gives (raw iron, not iron ore; seeds from grass)
+                boolean ore = act.equals(MINE) && ((BlockState) en.getKey()).is(net.neoforged.neoforge.common.Tags.Blocks.ORES);
+                if (ore) { // what a mining party goes for: found more often, brought back by the handful
+                    l.add(new Entry("block", en.getKey(), en.getValue()[0] * 3, 2, 5, shows));
+                } else {
                     l.add(new Entry("block", en.getKey(), en.getValue()[0], common ? 2 : 1, common ? 6 : 2, shows));
                 }
+            }
+            if (act.equals(MINE) && !l.isEmpty()) {
+                l.add(new Entry("item", "minecraft:flint", total * 0.12, 1, 2, List.of("minecraft:flint"))); // sifted gravel
             }
             if (act.equals(FORAGE) && !l.isEmpty() && b.hasPrecipitation() && b.getBaseTemperature() > 0.2f) {
                 l.add(new Entry("item", "minecraft:wheat_seeds", total * 0.08, 1, 4, List.of("minecraft:wheat_seeds")));
@@ -707,7 +719,7 @@ final class Expeditions {
                     }
                     default -> {
                         Entity ent = ((EntityType<?>) e.what()).create(level);
-                        if (ent instanceof LivingEntity le) {
+                        for (int beast = 0; beast < 2 && ent instanceof LivingEntity le; beast++) { // two of them a roll
                             LootTable t = level.getServer().reloadableRegistries().getLootTable(le.getLootTable());
                             LootParams lp = new LootParams.Builder(level).withParameter(LootContextParams.THIS_ENTITY, le)
                                     .withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(at))
@@ -1195,7 +1207,7 @@ final class Expeditions {
                 Land l = land != null ? land : new Land(t.plan.biome, t.plan.place, t.plan.dist, t.plan.angle, bh, false,
                         t.plan.dim == null ? "" : t.plan.dim);
                 List<Entry> pool = pools(level, l).getOrDefault(t.plan.act, List.of());
-                double rolls = Mth.nextInt(r, 5, 10) * (1 + 0.5 * (n - 1)) * (t.plan.dist >= FAR ? 1.5 : 1) * share;
+                double rolls = Mth.nextInt(r, 8, 14) * (1 + 0.5 * (n - 1)) * (t.plan.dist >= FAR ? 1.5 : 1) * share;
                 loot = roll(level, main, pool, Math.max(1, (int) Math.round(rolls)));
             }
             Storehouse.Box box = Storehouse.box(level, main, Storehouse.EXPEDITIONS);
@@ -1451,10 +1463,14 @@ final class Expeditions {
                 LifeState.save();
             }
         }
-        if (!b.trips.isEmpty() || !b.repeats.isEmpty() || b.lastDay == day) {
-            return; // the village sends its own only when nothing else is going
+        // the village sends its own only when nothing else is going (at 20 villagers, two of its own a day)
+        boolean big = villagers(level, main) >= 20;
+        if (b.trips.size() >= (big ? 2 : 1) || !b.repeats.isEmpty() || !big && b.lastDay == day) {
+            return;
         }
-        if (!open(level, main) || Roles.byPlayer(level, main, Roles.VOYAGER) || day - b.lastAuto < LifeSettings.get().expeditionAutoDays) {
+        boolean second = big && b.lastAuto == day && b.autoToday < 2;
+        if (!open(level, main) || Roles.byPlayer(level, main, Roles.VOYAGER)
+                || !second && day - b.lastAuto < LifeSettings.get().expeditionAutoDays) {
             return;
         }
         RandomSource r = level.random;
@@ -1475,6 +1491,7 @@ final class Expeditions {
             return;
         }
         p.size = Math.min(p.size, free);
+        b.autoToday = b.lastAuto == day ? b.autoToday + 1 : 1;
         b.lastAuto = day;
         send(level, main, p);
     }

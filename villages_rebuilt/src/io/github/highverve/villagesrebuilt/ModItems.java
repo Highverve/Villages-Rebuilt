@@ -53,6 +53,8 @@ public final class ModItems {
             p -> new Keys.KeyItem(p, Keys.SUPPLIES), new Item.Properties().stacksTo(16));
     public static final DeferredItem<Keys.KeyItem> EXPEDITION_KEY = ITEMS.registerItem("expedition_key",
             p -> new Keys.KeyItem(p, Keys.EXPEDITIONS), new Item.Properties().stacksTo(16));
+    public static final DeferredItem<Keys.KeyItem> ARMORY_KEY = ITEMS.registerItem("armory_key",
+            p -> new Keys.KeyItem(p, Keys.ARMORY), new Item.Properties().stacksTo(16));
     public static final DeferredItem<Keys.KeyItem> TREASURY_KEY = ITEMS.registerItem("treasury_key",
             p -> new Keys.KeyItem(p, Keys.TREASURY), new Item.Properties().stacksTo(16));
 
@@ -70,6 +72,7 @@ public final class ModItems {
                 out.accept(Auxiliary.marker());
                 out.accept(SUPPLIES_KEY.get());
                 out.accept(EXPEDITION_KEY.get());
+                out.accept(ARMORY_KEY.get());
                 out.accept(TREASURY_KEY.get());
             })
             .build());

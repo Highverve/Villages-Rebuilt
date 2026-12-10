@@ -1621,6 +1621,9 @@ final class Jails {
         String vk = Builds.vkey(level, main);
         Book b = LifeState.data.jails.get(vk);
         Cell c = b == null ? null : freeCell(level, b, false);
+        if (c == null && zv && b != null) {
+            c = makeRoom(level, b, vk); // someone's neighbour comes before a monster waiting for Trial Day
+        }
         if (c == null) {
             if (zv) {
                 VillagesRebuilt.LOG.info("[villages_rebuilt] No free cell for {}", m.getName().getString());
@@ -1634,6 +1637,54 @@ final class Jails {
                 Regard.adjust(v, p, 1); // a neighbour saved
             }
         }
+    }
+
+    /**
+     * Every cell is full and a zombie villager has been caught: the monster held longest is put to death now rather than
+     * on Trial Day, and its cell is the zombie villager's. Never a player, nor another zombie villager (or a villager
+     * turned). Null if there's no such monster.
+     */
+    private static Cell makeRoom(ServerLevel level, Book b, String vk) {
+        Cell pick = null;
+        Mob who = null;
+        for (Cell c : b.cells) {
+            if (c.empty() || c.player() || c.zombieVillager() || c.reserved || !level.hasChunkAt(c.room()) || !usable(level, c)) {
+                continue;
+            }
+            Mob m;
+            try {
+                m = level.getEntity(UUID.fromString(c.who)) instanceof Mob mm ? mm : null;
+            } catch (IllegalArgumentException ex) {
+                m = null;
+            }
+            if (m != null && Zombies.former(m)) {
+                continue;
+            }
+            if (pick == null || c.since < pick.since) {
+                pick = c;
+                who = m;
+            }
+        }
+        if (pick == null) {
+            return null;
+        }
+        String name = pick.name, k = killText(pick.kills);
+        if (who != null && who.isAlive()) {
+            who.getPersistentData().putString(EXECUTED, vk);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT, who.getX(), who.getY() + 1, who.getZ(), 20, 0.3, 0.5, 0.3, 0.1);
+            level.playSound(null, who.blockPosition(), SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.HOSTILE, 1f, 0.8f);
+            who.kill();
+            for (ServerPlayer o : level.players()) {
+                if (o.distanceToSqr(who) < 96 * 96) {
+                    Works.say(o, "The jail is full: the " + Msg.b(name) + " is put to death early to make room."
+                            + (k.isEmpty() ? "" : " ~~" + k + ".~~"), ChatFormatting.GOLD);
+                }
+            }
+        }
+        pick.free();
+        LifeState.save();
+        VillagesRebuilt.LOG.info("[villages_rebuilt] The jail was full: the {} was put to death early to make room", name);
+        return pick;
     }
 
     /**

@@ -362,14 +362,19 @@ final class Ledger {
                 + Storehouse.SIZE + " slots used · paths, palisades, deconstruction", List.of("villages_rebuilt:supplies_key"), "Open",
                 "store:supplies"));
         BlockPos mainBell = Crimes.main(level, bell);
-        int left = Disposal.daysLeft(level);
-        store.add(new Net.Row("Disposal", Storehouse.slotsUsed(level, mainBell, Storehouse.DISPOSAL) + " of "
-                + Storehouse.SIZE + " slots used · emptied " + (left == 0 ? "at midnight" : left == 1 ? "in a day"
-                : "in " + left + " days"), List.of("minecraft:composter"), "Open", "store:disposal"));
         boolean expOpen = Expeditions.open(level, mainBell) || Storehouse.slotsUsed(level, mainBell, Storehouse.EXPEDITIONS) > 0;
         store.add(new Net.Row("Expeditions", expOpen ? Storehouse.slotsUsed(level, mainBell, Storehouse.EXPEDITIONS) + " of "
                 + Storehouse.SIZE + " slots used · what expeditions bring home" : "Opens up with expeditions",
                 List.of("villages_rebuilt:expedition_key"), "Open", expOpen ? "store:expeditions" : Net.TIP + "Opens up with expeditions"));
+        Armory.box(level, mainBell); // a world village's is stocked on first look
+        int swords = Armory.weapons(level, mainBell);
+        store.add(new Net.Row("Armory", Storehouse.slotsUsed(level, mainBell, Storehouse.ARMORY) + " of " + Storehouse.SIZE
+                + " slots used · " + (swords == 0 ? "no swords left for the night levy" : swords + (swords == 1 ? " sword" : " swords")
+                + " for the night levy"), List.of("villages_rebuilt:armory_key"), "Open", "store:armory"));
+        int left = Disposal.daysLeft(level);
+        store.add(new Net.Row("Disposal", Storehouse.slotsUsed(level, mainBell, Storehouse.DISPOSAL) + " of "
+                + Storehouse.SIZE + " slots used · emptied " + (left == 0 ? "at midnight" : left == 1 ? "in a day"
+                : "in " + left + " days"), List.of("minecraft:composter"), "Open", "store:disposal"));
 
         Net.show(p, new Net.Board("ledger", place, stage(level, bell, folk.size() + guards.size()) + " Ledger", Roles.gate(level, bell, p, List.of(
                 new Net.Page("Overview", over, overButtons).withLinks(1, 9, 2, 3, 11, 20, 19, 4).withCorner("goto:" + DETAILS)
@@ -527,6 +532,37 @@ final class Ledger {
         rows.add(new Net.Row("Health: " + (int) Math.ceil(m.getHealth()) + " / " + (int) m.getMaxHealth(),
                 m.getHealth() < m.getMaxHealth() * 0.5f ? "Badly hurt" : m.getHealth() < m.getMaxHealth() ? "Hurt" : "Well"));
         rows.add(new Net.Row("Doing: " + doing(level, m), ""));
+        if (m instanceof Villager wv) {
+            String made = Workshops.madeToday(wv);
+            if (made != null) {
+                rows.add(new Net.Row("Today: " + made, "Their day's work"));
+            }
+            if (wv.getVillagerData().getProfession() == net.minecraft.world.entity.npc.VillagerProfession.FARMER
+                    && wv.getPersistentData().contains(Workshops.CROPS)) {
+                List<String> grows = new ArrayList<>();
+                for (var it : Workshops.crops(wv)) {
+                    grows.add(new net.minecraft.world.item.ItemStack(it).getHoverName().getString());
+                }
+                rows.add(new Net.Row("Grows: " + String.join(", ", grows), ""));
+            }
+            if (wv.getVillagerData().getProfession() == net.minecraft.world.entity.npc.VillagerProfession.FISHERMAN
+                    && wv.getPersistentData().contains(Workshops.FISH)) {
+                List<String> fish = new ArrayList<>();
+                for (var it : Workshops.catches(level, wv)) {
+                    fish.add(new net.minecraft.world.item.ItemStack(it).getHoverName().getString());
+                }
+                rows.add(new Net.Row("Catches: " + String.join(", ", fish), ""));
+            }
+            if (wv.getVillagerData().getProfession() == net.minecraft.world.entity.npc.VillagerProfession.CLERIC
+                    && wv.getPersistentData().contains(Workshops.POTIONS)) {
+                List<String> pots = new ArrayList<>();
+                for (var pot : Workshops.remedies(wv)) {
+                    pots.add(net.minecraft.world.item.alchemy.PotionContents.createItemStack(
+                            net.minecraft.world.item.Items.POTION, pot).getHoverName().getString());
+                }
+                rows.add(new Net.Row("Brews: " + String.join(", ", pots), ""));
+            }
+        }
         String need = Requests.jade(m);
         rows.add(new Net.Row(need != null ? need : "No open requests", need != null ? "An open request" : ""));
         String lost = Lost.jade(m);
@@ -725,6 +761,10 @@ final class Ledger {
                 }
                 if (action.equals("store:expeditions")) {
                     Storehouse.open(p, level, Crimes.main(level, bell), Storehouse.EXPEDITIONS, place + ": Expeditions");
+                    return;
+                }
+                if (action.equals("store:armory")) {
+                    Storehouse.open(p, level, Crimes.main(level, bell), Storehouse.ARMORY, place + ": Armory");
                     return;
                 }
                 if (action.equals("store:disposal")) {
