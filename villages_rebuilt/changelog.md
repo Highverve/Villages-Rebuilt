@@ -59,6 +59,9 @@
   - Deliveries: a Delivery Chest of goods for one of the village's named neighbours, collected from the Elder with a manifest. Hand it to the other village's Elder, Advisor or a title-holder within 2-5 days (further takes longer, and pays more).
   - The chest opens as a 3x3, and what's inside can be taken. It's checked against the manifest on delivery: anything missing cuts the pay, and more than 30% missing pays nothing; whoever checked it thinks less of you, and your own village thinks a good deal less of you and fines you when you're next there. The manifest now and then lists a little less than was packed.
   - A chest that's burned, blown up or left to rot fails the delivery at once; one whose days run out is gone.
+  - Mail: a Delivery Chest of 3-7 letters for folk in the village, from the Elder. Hand each to the villager named on it ("Letter" in the talk) within 2 days, for 1 emerald a letter and a little of their regard. Love letters, friendship letters, trading opportunities, letters from family in neighbouring villages, thank-you notes, invitations and overdue notices. A love letter from an unpartnered villager makes the two likelier to pair up (more so with each one).
+  - Warnings: a sealed letter from the Elder to a neighbouring village's Elder, of trouble on the way (a rise in undead, an illager raid, wolves, bandits, blight, strange lights), vague on when. Within 2-4 days, for half what supplies pay.
+  - A manifest's mistake is bigger now (10-20% short on one line), and looks like one: the packed number crossed out, the smaller one written beside it.
 
 ## 1.0.0
 - First release.

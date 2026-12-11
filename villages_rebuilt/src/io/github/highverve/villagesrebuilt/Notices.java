@@ -73,6 +73,10 @@ final class Notices {
         int emptyChecks;
         /** What went in the chest, and what the manifest says ("id*n"). */
         List<String> packed = new ArrayList<>(), listed = new ArrayList<>();
+        /** Mail: one per letter, "recipient uuid|kind|from (text)|from uuid or empty|done (0/1)". */
+        List<String> letters = new ArrayList<>();
+        /** A warning: what it warns of. */
+        String warning = "";
     }
 
     /** Regard and fines owed at a village the player isn't at now: settled when they're next there. */
@@ -164,6 +168,7 @@ final class Notices {
             settle(level, p);
             arrived(level, p);
             recheckEmpty(level, p);
+            callBack(p);
             BlockPos bell = Crimes.bell(level, p.blockPosition(), 96);
             if (bell == null) {
                 continue;
@@ -243,8 +248,16 @@ final class Notices {
             list.add(n);
             purse -= n.pay;
         }
-        // deliveries: to a named neighbour
-        long deliveries = list.stream().filter(n -> n.kind.equals("delivery")).count();
+        // mail: letters for folk here (one bag at a time)
+        if (list.size() < MAX && list.stream().noneMatch(n -> n.kind.equals("mail")) && r.nextInt(3) == 0) {
+            Notice n = Mail.post(level, main, folk, r, day);
+            if (n != null && n.pay <= purse) {
+                list.add(n);
+                purse -= n.pay;
+            }
+        }
+        // deliveries and warnings: to a named neighbour
+        long deliveries = list.stream().filter(n -> n.kind.equals("delivery") || n.kind.equals("warning")).count();
         if (list.size() < MAX && deliveries < MAX_DELIVERIES && r.nextInt(3) != 0) {
             ChunkPos self = Neighbours.startAt(level, main);
             List<Neighbours.Near> near = new ArrayList<>(Neighbours.nearest(level, main, self, 3));
@@ -264,6 +277,13 @@ final class Notices {
                 n.posted = day;
                 n.until = day + BOARD_DAYS - 1;
                 n.home = main.asLong();
+                if (r.nextInt(10) < 4) { // a warning instead: a sealed letter, lighter work and lighter pay
+                    n.kind = "warning";
+                    n.warning = Warnings.pick(r);
+                    n.days = (int) Math.min(4, 2 + to.dist() / 800);
+                    n.pay = Math.max(3, n.pay / 2);
+                    n.regard = 1;
+                }
                 if (n.pay <= purse) {
                     list.add(n);
                 }
@@ -285,6 +305,14 @@ final class Notices {
                 String sub = "For " + n.forWhom + " · " + pay + " · " + (left <= 0 ? "last day" : left == 1 ? "1 day left" : left + " days left")
                         + (n.given > 0 ? " · " + n.given + " of " + n.count + " brought" : "");
                 out.add(new Net.Row("Wanted: " + itemName(n.item, n.count), sub, List.of(n.item + "*" + n.count), "", ""));
+            } else if (n.kind.equals("mail")) {
+                long left = n.until - day;
+                int open = Mail.open(n);
+                String when = n.taken >= 0 ? (n.taker.equals(me) ? "You're carrying them" : "Taken by someone else") + " · "
+                        + (left <= 0 ? "last day" : left == 1 ? "1 day left" : left + " days left")
+                        : "Collect the letters from the Elder · " + n.days + (n.days == 1 ? " day" : " days") + " to deliver";
+                out.add(new Net.Row("Mail: " + open + (open == 1 ? " letter" : " letters") + " around the village",
+                        "1 emerald a letter · " + when, List.of("minecraft:paper"), "", ""));
             } else {
                 String when;
                 if (n.taken >= 0) {
@@ -294,8 +322,13 @@ final class Notices {
                 } else {
                     when = "Collect the chest from the Elder · " + n.days + " days to deliver";
                 }
-                out.add(new Net.Row("Deliver supplies to " + n.targetName, way(n) + " · " + pay + " · " + when,
-                        List.of("villages_rebuilt:delivery_chest"), "", ""));
+                boolean warn = n.kind.equals("warning");
+                if (warn && n.taken < 0) {
+                    when = "Collect the warning from the Elder · " + n.days + " days to deliver";
+                }
+                out.add(new Net.Row(warn ? "Carry a warning to " + n.targetName : "Deliver supplies to " + n.targetName,
+                        way(n) + " · " + pay + " · " + when,
+                        List.of(warn ? "minecraft:written_book" : "villages_rebuilt:delivery_chest"), "", ""));
             }
         }
         if (out.isEmpty()) {
@@ -334,22 +367,33 @@ final class Notices {
                         int give = Math.min(have, n.count - n.given);
                         out.add(new String[] {"notice:give:" + n.id, "Bring {}", "", n.item + "*" + give});
                     }
-                } else if (n.kind.equals("delivery") && n.taken < 0 && Elder.elderOf(mob) != null) {
-                    out.add(new String[] {"notice:take:" + n.id, "Chest for " + n.targetName + " {}", "",
-                            "villages_rebuilt:delivery_chest"});
+                } else if (n.taken < 0 && Elder.elderOf(mob) != null) {
+                    switch (n.kind) {
+                        case "delivery" -> out.add(new String[] {"notice:take:" + n.id, "Chest for " + n.targetName + " {}", "",
+                                "villages_rebuilt:delivery_chest"});
+                        case "mail" -> out.add(new String[] {"notice:take:" + n.id, "Letters {}", "", "minecraft:paper"});
+                        case "warning" -> out.add(new String[] {"notice:take:" + n.id, "Warning for " + n.targetName + " {}", "",
+                                "minecraft:written_book"});
+                        default -> {
+                        }
+                    }
                 }
             }
         }
-        // a chest meant for this village
+        // a chest or a warning meant for this village
         if (receives(mob, null)) {
             for (ItemStack s : p.getInventory().items) {
-                Notice n = chestNotice(s);
-                if (n != null && isTarget(level, mob, n)) {
-                    out.add(new String[] {"notice:hand:" + n.id, "Hand Over {}", "", "villages_rebuilt:delivery_chest"});
+                Notice n = noticeOf(s);
+                if (n != null && (n.kind.equals("delivery") && s.is(ModItems.DELIVERY_CHEST.get())
+                        || n.kind.equals("warning") && s.is(Items.WRITTEN_BOOK)) && isTarget(level, mob, n)) {
+                    out.add(new String[] {"notice:hand:" + n.id, "Hand Over {}", "", n.kind.equals("warning")
+                            ? "minecraft:written_book" : "villages_rebuilt:delivery_chest"});
                     break;
                 }
             }
         }
+        // a letter for this villager
+        Mail.replies(mob, p, out);
     }
 
     /** A notice reply chosen: what they say back. */
@@ -358,7 +402,8 @@ final class Notices {
         if (parts.length < 3) {
             return null;
         }
-        Object[] f = find(parts[2]);
+        String[] idAndMore = parts[2].split("/", 2);
+        Object[] f = find(idAndMore[0]);
         if (f == null) {
             return "~That's been seen to already.";
         }
@@ -367,8 +412,10 @@ final class Notices {
         ServerLevel level = p.serverLevel();
         return switch (parts[1]) {
             case "give" -> give(level, p, mob, vk, n);
-            case "take" -> take(level, p, mob, vk, n);
-            case "hand" -> handOver(level, p, mob, vk, n);
+            case "take" -> n.kind.equals("mail") ? Mail.take(level, p, mob, vk, n)
+                    : n.kind.equals("warning") ? Warnings.take(level, p, mob, vk, n) : take(level, p, mob, vk, n);
+            case "hand" -> n.kind.equals("warning") ? Warnings.handOver(level, p, mob, vk, n) : handOver(level, p, mob, vk, n);
+            case "letter" -> idAndMore.length < 2 ? null : Mail.deliver(level, p, mob, vk, n, Integer.parseInt(idAndMore[1]));
             default -> null;
         };
     }
@@ -377,7 +424,7 @@ final class Notices {
      * Is this villager of the village the chest is for? Their ground is that village's (at any height), or their
      * village's bell stands within reach of its middle.
      */
-    private static boolean isTarget(ServerLevel level, Mob mob, Notice n) {
+    static boolean isTarget(ServerLevel level, Mob mob, Notice n) {
         var st = Neighbours.villageAround(level, mob.blockPosition());
         if (st != null && st.getChunkPos().toLong() == n.targetStart) {
             return true;
@@ -433,7 +480,7 @@ final class Notices {
         return "~That's all of it. Thank you! Here, from the village.";
     }
 
-    private static void give(ServerPlayer p, ItemStack s) {
+    static void give(ServerPlayer p, ItemStack s) {
         if (!p.getInventory().add(s)) {
             p.drop(s, false);
         }
@@ -487,12 +534,13 @@ final class Notices {
         }
         n.packed = new ArrayList<>();
         n.listed = new ArrayList<>();
-        int skim = r.nextInt(10) < 3 ? r.nextInt(goods.size()) : -1; // now and then the manifest is a little short
+        int skim = r.nextInt(10) < 3 ? r.nextInt(goods.size()) : -1; // now and then the manifest is short, by 10-20%
         for (int i = 0; i < goods.size(); i++) {
             ItemStack g = goods.get(i);
             String id = BuiltInRegistries.ITEM.getKey(g.getItem()).toString();
             n.packed.add(id + "*" + g.getCount());
-            int listed = i == skim && g.getCount() > 3 ? g.getCount() - 1 - r.nextInt(Math.min(3, g.getCount() - 2)) : g.getCount();
+            int listed = i == skim && g.getCount() >= 2
+                    ? g.getCount() - Math.max(1, (int) Math.round(g.getCount() * (0.10 + 0.10 * r.nextDouble()))) : g.getCount();
             n.listed.add(id + "*" + listed);
         }
         n.taken = today(level);
@@ -530,25 +578,70 @@ final class Notices {
     }
 
     private static ItemStack manifest(Notice n, String from) {
-        StringBuilder sb = new StringBuilder("Supplies from " + from + "\nfor " + n.targetName + ",\n~" + n.dist + " blocks " + n.dir
-                + "\n(bearing " + bearing(n) + "°)\nof " + from + "\n\n");
-        for (String l : n.listed) {
-            String[] x = l.split("\\*");
-            sb.append(itemName(x[0], Integer.parseInt(x[1]))).append('\n');
+        net.minecraft.network.chat.MutableComponent page = Component.literal("Supplies from " + from + "\nfor " + n.targetName + ",\n~"
+                + n.dist + " blocks " + n.dir + "\n(bearing " + bearing(n) + "°)\nof " + from + "\n\n");
+        for (int i = 0; i < n.listed.size(); i++) {
+            String[] x = n.listed.get(i).split("\\*");
+            int listed = Integer.parseInt(x[1]);
+            int packed = i < n.packed.size() ? Integer.parseInt(n.packed.get(i).split("\\*")[1]) : listed;
+            Item it = item(x[0]);
+            String name = it == null ? x[0] : new ItemStack(it).getHoverName().getString();
+            if (packed != listed) { // a slip of the pen, corrected (wrongly)
+                page.append(Component.literal(String.valueOf(packed)).withStyle(net.minecraft.ChatFormatting.STRIKETHROUGH));
+                page.append(Component.literal(" " + listed + " " + name + "\n"));
+            } else {
+                page.append(Component.literal(listed + " " + name + "\n"));
+            }
         }
-        sb.append("\nTo be checked by their Elder.");
+        page.append(Component.literal("\nTo be checked by their Elder."));
         String title = "Manifest";
         if (title.length() > 32) {
             title = title.substring(0, 32);
         }
         ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
         book.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(Filterable.passThrough(title), "The Elder of " + from, 0,
-                List.of(Filterable.passThrough(Component.literal(sb.toString()))), true));
+                List.of(Filterable.passThrough(page)), true));
         net.minecraft.ChatFormatting grey = net.minecraft.ChatFormatting.GRAY;
         book.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(List.of(
                 Component.literal("For " + n.targetName).withStyle(st -> st.withItalic(false).withColor(net.minecraft.ChatFormatting.GOLD)),
                 Component.literal(way(n) + " of " + from).withStyle(st -> st.withItalic(false).withColor(grey)))));
         return book;
+    }
+
+    /** The notice any item of a notice belongs to (a chest, a letter, a warning), if it's still up. */
+    static Notice noticeOf(ItemStack s) {
+        if (s.isEmpty() || !s.has(DataComponents.CUSTOM_DATA)) {
+            return null;
+        }
+        CompoundTag t = s.get(DataComponents.CUSTOM_DATA).copyTag().getCompound(TAG);
+        Object[] f = t.contains("id") ? find(t.getString("id")) : null;
+        return f == null ? null : (Notice) f[1];
+    }
+
+    /** Does this item belong to a notice at all (live or not)? */
+    static boolean ofANotice(ItemStack s) {
+        return !s.isEmpty() && s.has(DataComponents.CUSTOM_DATA) && s.get(DataComponents.CUSTOM_DATA).copyTag().contains(TAG);
+    }
+
+    static Object[] lookup(String id) {
+        return find(id);
+    }
+
+    static void drop(String vk, Notice n) {
+        List<Notice> l = all().get(vk);
+        if (l != null) {
+            l.remove(n);
+        }
+    }
+
+    static void pay(ServerPlayer p, int n) {
+        if (n > 0) {
+            give(p, new ItemStack(Items.EMERALD, n));
+        }
+    }
+
+    static void owed(String vk, BlockPos bell, ServerPlayer p, int regard, int fine, String why) {
+        owe(vk, bell, p, regard, fine, why);
     }
 
     /** The notice a chest belongs to, if it's still up. */
@@ -742,10 +835,27 @@ final class Notices {
         }
     }
 
+    /** Letters and warnings whose notice is over (done, failed or out of time) are gone. */
+    private static void callBack(ServerPlayer p) {
+        var inv = p.getInventory();
+        boolean any = false;
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack s = inv.getItem(i);
+            if (!s.is(ModItems.DELIVERY_CHEST.get()) && ofANotice(s) && noticeOf(s) == null) {
+                inv.setItem(i, ItemStack.EMPTY);
+                any = true;
+            }
+        }
+        if (any) {
+            p.sendSystemMessage(Msg.of("The time for some of your errands has run out, and what you were carrying has been called back."));
+        }
+    }
+
     private static void arrived(ServerLevel level, ServerPlayer p) {
         for (ItemStack s : p.getInventory().items) {
-            Notice n = chestNotice(s);
-            if (n == null) {
+            Notice n = noticeOf(s);
+            if (n == null || !(n.kind.equals("delivery") && s.is(ModItems.DELIVERY_CHEST.get())
+                    || n.kind.equals("warning") && s.is(Items.WRITTEN_BOOK))) {
                 continue;
             }
             ChunkPos start = new ChunkPos(n.targetStart);
@@ -808,8 +918,8 @@ final class Notices {
             return;
         }
         ItemStack s = ie.getItem();
-        if (s.isEmpty() || !s.is(ModItems.DELIVERY_CHEST.get())) {
-            return; // picked up (the stack goes empty) or not a chest
+        if (s.isEmpty() || !(s.is(ModItems.DELIVERY_CHEST.get()) || s.is(Items.WRITTEN_BOOK)) || !ofANotice(s)) {
+            return; // picked up (the stack goes empty), or not a chest or warning (a lost letter just never arrives)
         }
         Entity.RemovalReason why = ie.getRemovalReason();
         if (why != Entity.RemovalReason.KILLED && why != Entity.RemovalReason.DISCARDED) {
@@ -826,7 +936,9 @@ final class Notices {
         if (e.getLevel() instanceof ServerLevel level && !n.taker.isEmpty()) {
             ServerPlayer p = level.getServer().getPlayerList().getPlayer(java.util.UUID.fromString(n.taker));
             if (p != null) {
-                p.sendSystemMessage(Msg.of("The supplies for " + Msg.g(n.targetName) + " are lost: the delivery has failed."));
+                p.sendSystemMessage(Msg.of((n.kind.equals("mail") ? "The village's letters are lost"
+                        : n.kind.equals("warning") ? "The warning for " + Msg.g(n.targetName) + " is lost"
+                        : "The supplies for " + Msg.g(n.targetName) + " are lost") + ": the errand has failed."));
             }
         }
         VillagesRebuilt.LOG.info("[villages_rebuilt] A delivery chest for {} was destroyed", n.targetName);
@@ -864,8 +976,9 @@ final class Notices {
         @Override
         public void inventoryTick(ItemStack st, net.minecraft.world.level.Level level, Entity who, int slot, boolean selected) {
             if (!level.isClientSide() && level.getGameTime() % 40 == 7 && spent(st)) {
+                boolean empty = !st.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyItems().iterator().hasNext();
                 st.setCount(0);
-                if (who instanceof ServerPlayer sp) {
+                if (who instanceof ServerPlayer sp && !empty) {
                     sp.sendSystemMessage(Msg.of("The delivery chest's time ran out, and it's been called back."));
                 }
             }
@@ -874,7 +987,9 @@ final class Notices {
         @Override
         public void appendHoverText(ItemStack st, Item.TooltipContext ctx, List<Component> lines, net.minecraft.world.item.TooltipFlag flag) {
             CompoundTag t = st.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getCompound(TAG);
-            if (t.contains("to")) {
+            if (t.getBoolean("mail")) {
+                lines.add(Component.literal("Letters for folk in " + t.getString("from")).withStyle(net.minecraft.ChatFormatting.GRAY));
+            } else if (t.contains("to")) {
                 lines.add(Component.literal("From " + t.getString("from") + " to " + t.getString("to"))
                         .withStyle(net.minecraft.ChatFormatting.GRAY));
             }
