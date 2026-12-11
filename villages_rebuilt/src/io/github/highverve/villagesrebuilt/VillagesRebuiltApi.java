@@ -508,6 +508,9 @@ public final class VillagesRebuiltApi {
         }
         String trader = Traders.status(mob);
         if (!trader.isEmpty()) {
+            trader += TraderSets.status(mob);
+        }
+        if (!trader.isEmpty()) {
             parts.add(trader);
         }
         String g = Gender.of(mob);

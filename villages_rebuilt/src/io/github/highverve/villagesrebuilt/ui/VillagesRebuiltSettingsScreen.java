@@ -133,6 +133,7 @@ public final class VillagesRebuiltSettingsScreen extends Screen {
         t.flag("villagersHeal", "Healing", "Villagers heal: fully overnight in bed, by eating what they carry when badly hurt, and slowly otherwise.");
         t.flag("regardParticles", "Regard Sparkles", "Green sparkles when someone comes to like you more, angry clouds when they like you less.");
         t.flag("bonds", "Friends & Partners", "Villagers have friends, rivals and partners of their own.");
+        t.num("bellCallRange", "Bell Calls", 0, 160, 8, blocks, "How far you hear a village's bell ring on the hour (8am-6pm) until you've opened its Ledger, to find its centre (0: never).");
         t.flag("dialogueRight", "Talk Box on Right", "When talking with a villager, the box sits to their right (otherwise their left).");
         t.num("dialogueTypeSpeed", "Answer Typing Speed", 20, 400, 10, v -> (int) v + " letters/s", "How fast an answer to a question types out in the talk box (Village Voices).");
         t.flag("socialLife", "Social Life", "Welcome backs, sheltering from rain, the midday meal, villagers trading, friends visiting your home.");
@@ -343,7 +344,7 @@ public final class VillagesRebuiltSettingsScreen extends Screen {
         t.section("Village Hammer & Tools");
         t.adv();
         t.num("hammerUses", "Hammer Uses", 16, 1024, 16, plain, "Uses of a Village Hammer (a palisade column takes 4, a path block 1).");
-        t.num("hammerPrice", "Hammer Price", 0, 64, 1, emeralds, "What the elder or a wandering trader asks for a Village Hammer.");
+        t.num("hammerPrice", "Hammer Price", 0, 64, 1, emeralds, "What the elder asks for a Village Hammer.");
         t.num("hammerSparkTicks", "Spark Every", 10, 200, 5, ticks, "How often a block on a building site sparkles for the hammer.");
         t.num("hammerBuildBlocks", "Blocks a Hit", 1, 50, 1, plain, "Blocks one hit of the hammer builds.");
         t.num("hammerBuildWear", "Build Wear", 0, 20, 1, plain, "Hammer uses a building hit costs.");
@@ -386,6 +387,7 @@ public final class VillagesRebuiltSettingsScreen extends Screen {
         t.num("treasuryVillagerTrade", "Villager Trades", 0, 2, 0.05, v -> String.format("%.2f", v), "Emeralds per villager-to-villager trade.");
         t.num("treasuryMarketPerVillager", "Market Day", 0, 10, 1, v -> (int) v + " a villager", "Emeralds per villager when the Market Day trader comes...");
         t.num("treasuryMarketBase", "...Plus", 0, 50, 1, emeralds, "...and this much on top, whatever the village's size.");
+        t.num("marketBuyShare", "Market Buying", 0, 1, 0.05, percent, "Share of the Treasury the village may spend on the trader's goods on Market Day (0: none).");
         t.num("treasuryMigrationFee", "Newcomer Fee", 0, 50, 1, emeralds, "Emeralds from each newcomer who settles.");
         t.num("donationRegardTimes", "Donations a Day", 0, 10, 1, plain, "Donations a day that win regard: +1 each with the Elder, Advisor and titled villagers.");
 

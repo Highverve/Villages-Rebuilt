@@ -29,6 +29,8 @@ final class Traders {
         String key = "";
         /** The day they were last seen arriving (-1 never). */
         long lastSeen = -1;
+        /** When they were last about (arriving, or leaving), in day time; -1 unknown. */
+        long lastSeenAt = -1;
         int visits;
         /** What they keep between visits (their regard for people, and the like), as SNBT. */
         String data = "";
@@ -287,6 +289,12 @@ final class Traders {
                         new net.minecraft.world.item.ItemStack(own, Math.min(mine.count, own.getDefaultMaxStackSize())),
                         mine.maxUses, 1, 0.05f));
             }
+            // this visit's goods: one of the trader sets, in place of vanilla's common stock
+            java.util.Set<net.minecraft.world.item.Item> barred = new java.util.HashSet<>(others);
+            if (own != null) {
+                barred.add(own);
+            }
+            TraderSets.stock(t, barred);
         } catch (RuntimeException ex) {
             VillagesRebuilt.LOG.warn("[villages_rebuilt] Couldn't stock {}'s goods: {}", t.getName().getString(), ex.toString());
         }
@@ -363,6 +371,7 @@ final class Traders {
         }
         stock(t, def(s));
         s.lastSeen = level.getDayTime() / 24000L;
+        s.lastSeenAt = level.getDayTime();
         s.visits++;
         LifeState.save();
         VillagesRebuilt.LOG.info("[villages_rebuilt] The wandering trader {} has arrived (visit {})", s.name, s.visits);
@@ -376,6 +385,7 @@ final class Traders {
         Slot s = of(t);
         if (s != null) {
             s.data = t.getPersistentData().toString();
+            s.lastSeenAt = t.level().getDayTime();
             LifeState.save();
         }
     }
@@ -406,9 +416,12 @@ final class Traders {
                 }
             }
             int rg = e instanceof net.minecraft.world.entity.Mob m ? Regard.get(m, p) : savedRegard(s, me);
-            long ago = s.lastSeen < 0 ? -1 : today - s.lastSeen;
-            String when = e != null ? "here now" : ago < 0 ? "not seen yet" : ago == 0 ? "last here today"
-                    : ago == 1 ? "last here yesterday" : "last here " + ago + " days ago";
+            long at = s.lastSeenAt >= 0 ? s.lastSeenAt : s.lastSeen >= 0 ? s.lastSeen * 24000L : -1;
+            long ticks = at < 0 ? -1 : Math.max(0, level.getDayTime() - at);
+            long hours = ticks / 1000, days = ticks / 24000;
+            String when = e != null ? "about now" : ticks < 0 ? "not seen yet" : hours < 1 ? "last seen within the hour"
+                    : days < 1 ? "last seen " + hours + (hours == 1 ? " hour ago" : " hours ago")
+                    : "last seen " + days + (days == 1 ? " day ago" : " days ago");
             out.add(new io.github.highverve.villagesrebuilt.ui.Net.Row(s.name, "Wandering trader · " + s.visits
                     + (s.visits == 1 ? " visit · " : " visits · ") + when,
                     List.of(io.github.highverve.villagesrebuilt.ui.Net.TAG + (rg > 0 ? "+" : "") + rg), "", ""));

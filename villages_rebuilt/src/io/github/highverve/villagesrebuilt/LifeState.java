@@ -114,6 +114,10 @@ final class LifeState {
         java.util.List<String> emptyVillageStarts = new java.util.ArrayList<>();
         /** Village starts checked for a bell (had one, or were given one): never given another. */
         java.util.List<String> belledStarts = new java.util.ArrayList<>();
+        /** The trader sets of the last two visits (world-wide), so the next is something else. */
+        java.util.List<String> recentTraderSets = new java.util.ArrayList<>();
+        /** Villages (vkey) each player (UUID) has opened the Ledger of: their bells no longer call to them. */
+        java.util.Map<String, java.util.List<String>> ledgerSeen = new java.util.HashMap<>();
         /** Bells VillageBells put up (village start -> bell), and those it has looked over again since. */
         java.util.Map<String, Long> placedBells = new java.util.HashMap<>();
         java.util.List<String> bellsRechecked = new java.util.ArrayList<>();

@@ -6,7 +6,6 @@ import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MenuType;
@@ -24,7 +23,8 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public final class DeliveryChestMenu extends AbstractContainerMenu {
     static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, VillagesRebuilt.MODID);
     public static final DeferredHolder<MenuType<?>, MenuType<DeliveryChestMenu>> TYPE = MENUS.register("delivery_chest",
-            () -> new MenuType<>(DeliveryChestMenu::new, FeatureFlags.DEFAULT_FLAGS));
+            () -> net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create(
+                    (id, inv, buf) -> new DeliveryChestMenu(id, inv, buf.readVarInt())));
 
     static void register(IEventBus modBus) {
         MENUS.register(modBus);
@@ -36,13 +36,21 @@ public final class DeliveryChestMenu extends AbstractContainerMenu {
     private final int invSlot;
     private final int locked;
 
+    /** Which inventory slot the open chest is in (both sides; the client's copy uses it for the open chest's icon). */
+    public final int shownSlot;
+
     /** The client's copy. */
-    public DeliveryChestMenu(int id, Inventory inv) {
-        this(id, inv, new SimpleContainer(9), ItemStack.EMPTY, -1);
+    public DeliveryChestMenu(int id, Inventory inv, int shownSlot) {
+        this(id, inv, new SimpleContainer(9), ItemStack.EMPTY, -1, shownSlot);
     }
 
     DeliveryChestMenu(int id, Inventory inv, Container box, ItemStack held, int invSlot) {
+        this(id, inv, box, held, invSlot, invSlot);
+    }
+
+    private DeliveryChestMenu(int id, Inventory inv, Container box, ItemStack held, int invSlot, int shownSlot) {
         super(TYPE.get(), id);
+        this.shownSlot = shownSlot;
         this.box = box;
         this.held = held;
         this.invSlot = invSlot;

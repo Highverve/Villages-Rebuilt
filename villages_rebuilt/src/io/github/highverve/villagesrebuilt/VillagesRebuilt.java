@@ -51,7 +51,10 @@ public final class VillagesRebuilt {
                     e -> e.enqueueWork(io.github.highverve.villagesrebuilt.ui.Net::clientItems));
         }
         var bus = NeoForge.EVENT_BUS;
-        bus.addListener(net.neoforged.neoforge.event.AddReloadListenerEvent.class, e -> e.addListener(Traders.loader()));
+        bus.addListener(net.neoforged.neoforge.event.AddReloadListenerEvent.class, e -> {
+            e.addListener(Traders.loader());
+            e.addListener(TraderSets.loader());
+        });
         bus.addListener(EventPriority.HIGH, false, net.neoforged.neoforge.event.ServerChatEvent.class, ChatAnswers::onChat);
         bus.addListener(net.neoforged.neoforge.event.RegisterCommandsEvent.class, ChatAnswers::onCommands);
         bus.addListener(EventPriority.HIGH, false, PlayerInteractEvent.RightClickBlock.class, Keys::onRightClickBell);
@@ -280,6 +283,8 @@ public final class VillagesRebuilt {
             timed("Family.tick", () -> Family.tick(e.getServer()));
             timed("Notices.tick", () -> Notices.tick(e.getServer()));
             timed("VillageBells.tick", () -> VillageBells.tick(e.getServer()));
+            timed("MarketBuying.tick", () -> MarketBuying.tick(e.getServer()));
+            timed("BellCall.tick", () -> BellCall.tick(e.getServer()));
             timed("GolemMending.tick", () -> GolemMending.tick(e.getServer()));
             timed("Births.tick", () -> Births.tick(e.getServer()));
             timed("Requests.tick", () -> Requests.tick(e.getServer()));

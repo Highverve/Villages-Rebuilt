@@ -11,5 +11,13 @@
         "layer0": "villages_rebuilt:item/delivery_chest"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "villages_rebuilt:open": 1
+      },
+      "model": "villages_rebuilt:item/delivery_chest_open"
+    }
+  ]
 }

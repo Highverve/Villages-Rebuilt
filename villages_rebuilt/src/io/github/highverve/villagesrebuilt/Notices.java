@@ -909,7 +909,8 @@ final class Notices {
             }
         };
         st.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).copyInto(c.getItems());
-        p.openMenu(new SimpleMenuProvider((id, inv, pl) -> new DeliveryChestMenu(id, inv, c, st, invSlot), st.getHoverName()));
+        p.openMenu(new SimpleMenuProvider((id, inv, pl) -> new DeliveryChestMenu(id, inv, c, st, invSlot), st.getHoverName()),
+                buf -> buf.writeVarInt(invSlot));
     }
 
     /** A chest lying on the ground that's burned, blown up, or left to rot: the delivery fails. */

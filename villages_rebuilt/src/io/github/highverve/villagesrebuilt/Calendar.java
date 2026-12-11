@@ -200,7 +200,10 @@ final class Calendar {
             String toldKey = p.getUUID() + "|" + bk + "|" + day;
             if (tod < 12000 && TOLD.add(toldKey)) {
                 String msg = switch (kind) {
-                    case MARKET -> "**It's [[Market Day]]** in " + Msg.g(place) + ": a wandering trader comes by, and prices are a little lower.";
+                    case MARKET -> "**It's [[Market Day]]** in " + Msg.g(place) + ": "
+                            + (TRADERS.contains(bk + "|" + day) ? "a wandering trader came by this morning."
+                            : tod < 1000 ? "a wandering trader arrives at 7am." : tod < 6000 ? "a wandering trader arrives soon." : "")
+                            + (tod < 6000 || TRADERS.contains(bk + "|" + day) ? " " : "") + "Prices are a little lower.";
                     case HARVEST -> "**It's [[Harvest Day]]** in " + Msg.g(place) + ": the villagers are sharing their harvest.";
                     case SOWING -> "**It's [[Sowing Day]]** in " + Msg.g(place) + ": the farmers would welcome help planting.";
                     case TRIAL -> Jails.prisoners(level, bell).isEmpty() ? null
@@ -265,8 +268,11 @@ final class Calendar {
                         new AABB(bell).inflate(64, 24, 64), net.minecraft.world.entity.LivingEntity::isAlive).size();
                 Treasury.add(level, bell, LifeSettings.get().treasuryMarketBase + folk * LifeSettings.get().treasuryMarketPerVillager,
                         "Market Day toll from the wandering trader", false);
+                TraderSets.Set_ set = TraderSets.of(t);
+                String who = t.hasCustomName() ? Msg.g(t.getName().getString()) : "A wandering trader";
+                String goods = set == null ? "" : ", with goods from " + Msg.g(set.name.startsWith("The ") ? set.name : "the " + set.name);
                 for (ServerPlayer pl : level.getEntitiesOfClass(ServerPlayer.class, new AABB(bell).inflate(96, 48, 96))) {
-                    pl.sendSystemMessage(Msg.of("A wandering trader has arrived in " + Msg.g(place) + " for [[Market Day]]."));
+                    pl.sendSystemMessage(Msg.of(who + " has arrived in " + Msg.g(place) + " for [[Market Day]]" + goods + "."));
                 }
             }
             return;

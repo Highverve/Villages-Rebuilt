@@ -1421,9 +1421,7 @@ final class Works {
         }
         int hammerPrice = Math.max(1, LifeSettings.get().hammerPrice);
         if (e.getTarget() instanceof net.minecraft.world.entity.npc.WanderingTrader wt) {
-            if (wt.getOffers().stream().noneMatch(o -> isHammer(o.getResult()))) {
-                wt.getOffers().add(new MerchantOffer(new ItemCost(Items.EMERALD, hammerPrice), hammer(), 2, 1, 0.05f));
-            }
+            wt.getOffers().removeIf(o -> isHammer(o.getResult())); // only the Elder sells it now (traders once did too)
             return;
         }
         if (!(e.getTarget() instanceof Villager v) || v.isBaby() || Elder.elderOf(v) == null) {

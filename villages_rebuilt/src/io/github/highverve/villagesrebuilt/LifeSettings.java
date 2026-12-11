@@ -111,6 +111,8 @@ public final class LifeSettings {
     public boolean events = true;
     /** The moon calendar (Market, Harvest, Remembrance, Sowing and Founders' Day) and village elders. */
     public boolean calendar = true;
+    /** How far a village's bell is heard calling to a player who hasn't opened its Ledger (on the hour, 8am-6pm; 0: never). */
+    public int bellCallRange = 96;
     /** A wandering trader visits each village on Market Day. */
     public boolean marketTrader = true;
     /** Fireworks over the bell at sunset on Founders' Day. */
@@ -419,6 +421,8 @@ public final class LifeSettings {
     public int treasuryMarketPerVillager = 1;
     /** And this much on top, whatever the village's size. */
     public int treasuryMarketBase = 5;
+    /** On Market Day the village buys from the trader's stall with up to this share of its Treasury (0: it doesn't buy). */
+    public double marketBuyShare = 0.25;
     public int treasuryMigrationFee = 5;
     /**
      * Donations a day that win regard: each is +1 with the Elder, the Advisor and villagers holding a title (the ones
@@ -448,7 +452,7 @@ public final class LifeSettings {
     public int deconMaxArea = 1024;
     /** Uses of a Village Hammer (a palisade column takes 4, a path block 1). */
     public int hammerUses = 256;
-    /** Emeralds the elder or a wandering trader asks for a Village Hammer. */
+    /** Emeralds the elder asks for a Village Hammer. */
     public int hammerPrice = 8;
     /** Ticks between blocks for each crew raising palisades or taking things down. */
     public int workInterval = 15;

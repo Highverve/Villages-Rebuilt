@@ -156,6 +156,9 @@ final class Dialogue {
         } else if (mob instanceof WanderingTrader) {
             line = greeting(mob, regard);
             replies.add(new String[] {"trade", "Trade", ""});
+            if (TraderSets.travels(mob) != null) {
+                replies.add(new String[] {"travels", "Travels", ""});
+            }
         } else if (page.equals("affairs")) {
             line = pick("~What village matter is it?", "~The village's business, then. Go on.", "~Yes? What needs settling?");
             affairs(level, mob, p, replies);
@@ -558,6 +561,10 @@ final class Dialogue {
                     Gifts.handOver(v, p, held);
                 }
                 show(p, mob, "main", reaction(mob));
+            }
+            case "travels" -> {
+                String told = TraderSets.travels(mob);
+                show(p, mob, "main", told == null ? null : "~" + told);
             }
             case "trade" -> {
                 end(p, mob);

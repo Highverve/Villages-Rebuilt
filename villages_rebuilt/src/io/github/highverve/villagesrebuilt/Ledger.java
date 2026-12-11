@@ -229,6 +229,7 @@ final class Ledger {
     }
 
     static void show(ServerLevel level, BlockPos bell, ServerPlayer p, int page) {
+        BellCall.opened(level, bell, p);
         Elder.elderName(level, bell); // checks the elder is still around (a new one if they've wandered off)
         int r = radius(level, bell);
         AABB area = new AABB(bell).inflate(r, 32, r);
