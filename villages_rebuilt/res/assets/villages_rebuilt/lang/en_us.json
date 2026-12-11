@@ -14,5 +14,6 @@
   "item.villages_rebuilt.armory_key": "Armory Key",
   "item.villages_rebuilt.treasury_key": "Treasury Key",
   "item.villages_rebuilt.aux_marker": "Auxiliary Measurer",
-  "item.villages_rebuilt.aux_builder": "Auxiliary Marker"
+  "item.villages_rebuilt.aux_builder": "Auxiliary Marker",
+  "item.villages_rebuilt.delivery_chest": "Delivery Chest"
 }

@@ -58,6 +58,9 @@ public final class ModItems {
     public static final DeferredItem<Keys.KeyItem> TREASURY_KEY = ITEMS.registerItem("treasury_key",
             p -> new Keys.KeyItem(p, Keys.TREASURY), new Item.Properties().stacksTo(16));
 
+    public static final DeferredItem<Notices.ChestItem> DELIVERY_CHEST = ITEMS.registerItem("delivery_chest",
+            Notices.ChestItem::new, new Item.Properties().stacksTo(1));
+
     static final Supplier<CreativeModeTab> TAB = TABS.register("villages_rebuilt", () -> CreativeModeTab.builder()
             .title(Component.literal("Villages: Rebuilt"))
             .icon(() -> new ItemStack(VILLAGE_HAMMER.get()))
@@ -81,6 +84,7 @@ public final class ModItems {
         Migrate.aliases();
         ITEMS.register(modBus);
         TABS.register(modBus);
+        DeliveryChestMenu.register(modBus);
     }
 
     // ---------------------------------------------------------------- copies from before

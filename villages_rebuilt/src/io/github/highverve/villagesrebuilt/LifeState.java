@@ -110,12 +110,22 @@ final class LifeState {
         java.util.Map<String, String> villageNames = new java.util.HashMap<>();
         /** Names of the world's villages by their structure's start chunk (dim|x,z), given before anyone visits. */
         java.util.Map<String, String> villagePreNames = new java.util.HashMap<>();
+        /** Village starts found to be empty (no bell when someone went there), never offered as neighbours again. */
+        java.util.List<String> emptyVillageStarts = new java.util.ArrayList<>();
+        /** Village starts checked for a bell (had one, or were given one): never given another. */
+        java.util.List<String> belledStarts = new java.util.ArrayList<>();
+        /** Bells VillageBells put up (village start -> bell), and those it has looked over again since. */
+        java.util.Map<String, Long> placedBells = new java.util.HashMap<>();
+        java.util.List<String> bellsRechecked = new java.util.ArrayList<>();
         /** World villages whose waystones have been named for where they stand (by main bell). */
         java.util.Set<String> waystonesNamed = new java.util.HashSet<>();
         /** The day each world village's store was last stocked (village#kind). */
         java.util.Map<String, Long> hoard = new java.util.HashMap<>();
         /** The world's four wandering traders, and the names of those who died. */
         java.util.List<Traders.Slot> traders = new java.util.ArrayList<>();
+        /** Each village's notices (by village key), and what players owe villages they weren't at. */
+        java.util.Map<String, java.util.List<Notices.Notice>> notices = new java.util.HashMap<>();
+        java.util.List<Notices.Due> noticeDues = new java.util.ArrayList<>();
         /** The data-file ids of the traders who died. */
         java.util.List<String> formerTraderKeys = new java.util.ArrayList<>();
         java.util.List<String> formerTraders = new java.util.ArrayList<>();

@@ -1,0 +1,24 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "villages_rebuilt:item/delivery_chest_side",
+    "front": "villages_rebuilt:item/delivery_chest_front",
+    "side": "villages_rebuilt:item/delivery_chest_side",
+    "top": "villages_rebuilt:item/delivery_chest_top",
+    "bottom": "villages_rebuilt:item/delivery_chest_bottom"
+  },
+  "elements": [
+    {
+      "from": [2, 2, 2],
+      "to": [14, 14, 14],
+      "faces": {
+        "north": {"uv": [2, 2, 14, 14], "texture": "#front"},
+        "south": {"uv": [2, 2, 14, 14], "texture": "#side"},
+        "east": {"uv": [2, 2, 14, 14], "texture": "#side"},
+        "west": {"uv": [2, 2, 14, 14], "texture": "#side"},
+        "up": {"uv": [2, 2, 14, 14], "rotation": 180, "texture": "#top"},
+        "down": {"uv": [2, 2, 14, 14], "texture": "#bottom"}
+      }
+    }
+  ]
+}

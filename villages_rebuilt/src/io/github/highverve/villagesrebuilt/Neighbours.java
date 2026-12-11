@@ -53,20 +53,97 @@ final class Neighbours {
         return level.dimension().location() + "|" + c.x + "," + c.z;
     }
 
-    /** A village structure (vanilla's tag, or anything a mod calls a village). */
+    /** Words in a structure's name that mean nobody lives there (ruins, overrun villages, statues, camps...). */
+    private static final Set<String> NOT_LIVED_IN = Set.of("ruin", "ruins", "ruined", "remnant", "remnants", "overrun",
+            "abandoned", "destroyed", "burnt", "burned", "haunted", "zombie", "pillager", "camp", "ribbit", "statue",
+            "outcast", "illager");
+
+    /**
+     * A lived-in village structure: vanilla's tag, or a mod structure with "village" (or "villages") as a word of its
+     * name, and no word saying it's a ruin. ("villager_statue" or "remnant_classic_village" don't count.)
+     */
     static boolean village(Holder<Structure> h) {
-        return h.is(StructureTags.VILLAGE)
-                || h.unwrapKey().map(k -> k.location().getPath().contains("village")).orElse(false);
+        return h.unwrapKey().map(k -> {
+            String[] words = k.location().getPath().split("[/_\\-.]");
+            boolean named = false;
+            for (String w : words) {
+                if (NOT_LIVED_IN.contains(w)) {
+                    return false;
+                }
+                named |= w.equals("village") || w.equals("villages");
+            }
+            return named || h.is(StructureTags.VILLAGE);
+        }).orElse(h.is(StructureTags.VILLAGE));
+    }
+
+    /** Remember that nobody lives at this village start (it's ruins), so it's never offered again. */
+    static void markEmpty(ServerLevel level, ChunkPos start) {
+        if (LifeState.data.emptyVillageStarts == null) {
+            LifeState.data.emptyVillageStarts = new ArrayList<>();
+        }
+        String k = key(level, start);
+        if (!LifeState.data.emptyVillageStarts.contains(k)) {
+            LifeState.data.emptyVillageStarts.add(k);
+            LifeState.save();
+        }
+        CACHE.clear();
+    }
+
+    static boolean isEmpty(ServerLevel level, ChunkPos start) {
+        return empty(level, start);
+    }
+
+    /** It has people after all: offer it again. */
+    static void unmarkEmpty(ServerLevel level, ChunkPos start) {
+        if (LifeState.data.emptyVillageStarts != null && LifeState.data.emptyVillageStarts.remove(key(level, start))) {
+            LifeState.save();
+            CACHE.clear();
+            VillagesRebuilt.LOG.info("[villages_rebuilt] {} has people after all: offered as a neighbour again", name(level, start));
+        }
+    }
+
+    private static boolean empty(ServerLevel level, ChunkPos start) {
+        return LifeState.data.emptyVillageStarts != null && LifeState.data.emptyVillageStarts.contains(key(level, start));
     }
 
     /** The village structure this spot is part of, or null (not a world village, or not generated with one). */
     static ChunkPos startAt(ServerLevel level, BlockPos pos) {
         try {
             StructureStart s = level.structureManager().getStructureWithPieceAt(pos, Neighbours::village);
+            if (s == null || !s.isValid()) {
+                s = villageAround(level, pos); // between its buildings, or above or below them
+            }
             return s != null && s.isValid() ? s.getChunkPos() : null;
         } catch (RuntimeException e) {
             return null;
         }
+    }
+
+    /**
+     * The village whose ground this column is part of, at any height (above its roofs, below its cellars): the
+     * structures the chunk belongs to, not the pieces at this exact spot. Null when there's none.
+     */
+    static StructureStart villageAround(ServerLevel level, BlockPos pos) {
+        try {
+            var reg = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
+            StructureStart[] found = {null};
+            for (var en : level.structureManager().getAllStructuresAt(pos).entrySet()) {
+                if (!village(reg.wrapAsHolder(en.getKey()))) {
+                    continue;
+                }
+                level.structureManager().fillStartsForStructure(en.getKey(), en.getValue(), st -> {
+                    if (found[0] == null && st.isValid()) {
+                        found[0] = st;
+                    }
+                });
+                if (found[0] != null) {
+                    return found[0];
+                }
+            }
+        } catch (RuntimeException e) {
+            return null;
+        }
+        return null;
     }
 
     /** Has this village been named before anyone came (it was spoken of)? */
@@ -138,6 +215,9 @@ final class Neighbours {
             for (ChunkPos[] a : found) {
                 if (out.size() >= n) {
                     break;
+                }
+                if (empty(level, a[0])) {
+                    continue;
                 }
                 BlockPos at = a[0].getMiddleBlockPosition(64);
                 double dx = at.getX() - from.getX(), dz = at.getZ() - from.getZ();

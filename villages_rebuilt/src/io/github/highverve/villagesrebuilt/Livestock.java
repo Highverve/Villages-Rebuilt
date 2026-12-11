@@ -52,6 +52,26 @@ final class Livestock {
      * Under the law here: the village's own animals, and in one of the world's own villages (whose animals came with
      * it) any unowned animal within its bounds, unless the village counts its kind a pest.
      */
+    /**
+     * An animal that went for a player first (hunting them, angry at them, or it struck them lately) can be fought
+     * off: that's no crime. A modded snake that breeds is livestock to the law until it bites.
+     */
+    private static boolean selfDefence(LivingEntity a, ServerPlayer p) {
+        if (a instanceof net.minecraft.world.entity.monster.Enemy) {
+            return true;
+        }
+        if (a instanceof net.minecraft.world.entity.Mob m && m.getTarget() instanceof net.minecraft.world.entity.player.Player) {
+            return true;
+        }
+        if (a instanceof net.minecraft.world.entity.NeutralMob nm && nm.isAngryAt(p)) {
+            return true;
+        }
+        if (p.getLastHurtByMob() == a && p.tickCount - p.getLastHurtByMobTimestamp() < 600) {
+            return true;
+        }
+        return a.getLastHurtMob() instanceof net.minecraft.world.entity.player.Player && a.tickCount - a.getLastHurtMobTimestamp() < 600;
+    }
+
     private static boolean covered(ServerLevel level, LivingEntity a) {
         if (village(a)) {
             return true;
@@ -116,7 +136,7 @@ final class Livestock {
     }
 
     private static void offense(ServerLevel level, LivingEntity a, ServerPlayer p, boolean killed) {
-        if (Crimes.exempt(p) || !LifeSettings.get().fines) {
+        if (Crimes.exempt(p) || !LifeSettings.get().fines || selfDefence(a, p)) {
             return;
         }
         BlockPos bell = Crimes.bell(level, a.blockPosition(), 96);

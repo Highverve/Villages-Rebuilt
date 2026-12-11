@@ -45,6 +45,8 @@ public final class VillagesRebuilt {
             modBus.addListener(net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent.class,
                     io.github.highverve.villagesrebuilt.ui.Net::keys);
             io.github.highverve.villagesrebuilt.ui.VillagesRebuiltSettingsScreen.register(container); // the Mods list's Config button
+            modBus.addListener(net.neoforged.neoforge.client.event.RegisterMenuScreensEvent.class,
+                    io.github.highverve.villagesrebuilt.ui.DeliveryChestScreen::register);
             modBus.addListener(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent.class,
                     e -> e.enqueueWork(io.github.highverve.villagesrebuilt.ui.Net::clientItems));
         }
@@ -111,6 +113,8 @@ public final class VillagesRebuilt {
                 Traders::onJoin);
         bus.addListener(EventPriority.NORMAL, false, net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent.class,
                 Traders::onLeave);
+        bus.addListener(EventPriority.NORMAL, false, net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent.class,
+                Notices::onLeave);
         bus.addListener(EventPriority.NORMAL, false, net.neoforged.neoforge.event.entity.player.TradeWithVillagerEvent.class,
                 e -> {
                     if (e.getAbstractVillager() instanceof net.minecraft.world.entity.npc.WanderingTrader wt && !wt.level().isClientSide()) {
@@ -274,6 +278,8 @@ public final class VillagesRebuilt {
             timed("Armory.tick", () -> Armory.tick(e.getServer()));
             timed("Workshops.tick", () -> Workshops.tick(e.getServer()));
             timed("Family.tick", () -> Family.tick(e.getServer()));
+            timed("Notices.tick", () -> Notices.tick(e.getServer()));
+            timed("VillageBells.tick", () -> VillageBells.tick(e.getServer()));
             timed("GolemMending.tick", () -> GolemMending.tick(e.getServer()));
             timed("Births.tick", () -> Births.tick(e.getServer()));
             timed("Requests.tick", () -> Requests.tick(e.getServer()));

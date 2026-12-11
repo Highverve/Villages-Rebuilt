@@ -47,6 +47,7 @@ final class Ledger {
     }
     /** Page numbers, for coming back to a page. */
     static final int BUILDINGS = 5, PATHWAYS = 6, PALISADES = 7, DECONSTRUCTION = 8, RECRUITS = 9, RECRUIT = 10, POLITICS = 11, LAWS = 12, TRIBUTE = 13, ROLES = 14, APPOINT = 15, VOTES = 16, PROPOSE = 17, RECORD = 18, CALENDAR = 19, EXPEDITIONS = 20, EXPEDITION = 21, REALM = 22, DETAILS = 23, SIGNAGE = 24, PAL_HISTORY = 25, TESTING = 26, SIGN_STYLE = 27, AUXILIARY = 28, WATCH = 29, VILLAGERS = 1;
+    static final int NOTICES = 38;
     /** Call a Vote's own pages. */
     static final int PROPOSE_ALLY = 30, PROPOSE_BUILD = 31, PROPOSE_PARDON = 32, PROPOSE_NAME = 33, PROPOSE_TITLE = 34,
             PROPOSE_HOLDER = 35, PROPOSE_BANISH = 36, PAST_VOTES = 37;
@@ -429,7 +430,7 @@ final class Ledger {
                 : "in " + left + " days"), List.of("minecraft:composter"), "Open", "store:disposal"));
 
         Net.show(p, new Net.Board("ledger", place, stage(level, bell, folk.size() + guards.size()) + " Ledger", Roles.gate(level, bell, p, List.of(
-                new Net.Page("Overview", over, overButtons).withLinks(1, 9, 2, 3, 11, 20, 19, 4).withCorner("goto:" + DETAILS)
+                new Net.Page("Overview", over, overButtons).withLinks(1, 9, 2, 3, 11, 20, 19, 4, NOTICES).withCorner("goto:" + DETAILS)
                         .withIcon(Seals.icon(level, bell))
                         .withView(Signs.above(level, bell)).withTools(Testing.allowed(p) ? "goto:" + TESTING : ""),
                 new Net.Page("Folk", rows, List.of(), true).withIcon("minecraft:totem_of_undying"),
@@ -494,7 +495,8 @@ final class Ledger {
                 new Net.Page("Banish a Villager", Votes.banishOptions(level, bell, p), List.of(), true)
                         .withIcon("minecraft:barrier").withFixed(1).withBack(PROPOSE),
                 new Net.Page("Past Votes", Votes.past(level, bell), List.of(), true).withIcon("minecraft:bell")
-                        .withBack(VOTES))),
+                        .withBack(VOTES),
+                new Net.Page("Notices", Notices.rows(level, mainBell, p), List.of()).withIcon("minecraft:paper"))),
                 page));
     }
 

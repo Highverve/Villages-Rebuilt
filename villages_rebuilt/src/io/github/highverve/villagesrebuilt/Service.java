@@ -293,7 +293,13 @@ final class Service {
                 it.remove();
                 ServerPlayer p = srv.getPlayerList().getPlayer(UUID.fromString(t.player));
                 if (p != null) {
-                    p.sendSystemMessage(Msg.of("Your [[community service]] (" + describe(t) + ") has lapsed."));
+                    String where = null;
+                    for (ServerLevel lv : srv.getAllLevels()) {
+                        if (lv.dimension().location().toString().equals(t.dim)) {
+                            where = Standing.placeName(lv, new net.minecraft.core.BlockPos(t.bx, t.by, t.bz));
+                        }
+                    }
+                    p.sendSystemMessage(Msg.of("Your [[community service]]" + (where == null ? "" : " to " + Msg.g(where)) + " has lapsed."));
                 }
                 LifeState.save();
             }

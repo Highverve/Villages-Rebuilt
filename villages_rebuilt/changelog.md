@@ -1,6 +1,13 @@
 # Villages: Rebuilt changelog
 
 ## Unreleased
+- The Delivery Chest has its own crimson-and-gold screen, and looks like a small chest when held or dropped (the flat icon stays in the inventory).
+- Delivery Chests are just "Delivery Chest" now; the manifest travels inside the chest and gives the distance, direction and bearing in degrees (0 north, 90 east, as F3 reads) from the village that sent it, also shown on its tooltip and on the Notices page. Right-click a Delivery Chest in your inventory to open it, as with a bundle.
+- Neighbouring villages no longer include structures that only have "villager" in their name (statues, outcast camps) or ruins (remnants, overrun villages). A delivery to a place with nobody there is called off when you get there, with half pay and no fault, and that place isn't offered again. The same goes for a village built without a bell (some CTOV mountain villages): there's no Elder to take the chest. It looks for a while first, once the whole place has loaded; a place given a bell later (by you, say) is offered again once you're there.
+- Villages the world built without a bell (CTOV's alpine mountain, mesa and fortified plains villages, and any others like them) get one: once the village has loaded and its people are about, a bell goes up on a block of what its town centre is mostly built of, in an open spot on the ground near the middle (never on a roof, and never on glass). Once per village.
+- A village is recognised anywhere on its ground, not only inside its buildings and roads: "Hand Over" shows for an Elder standing between houses, and a bell goes up while you're above the rooftops.
+- Fighting off an animal that attacked you first (a snake, an angry wolf) is no longer animal abuse.
+- A lapsed community service now says which village it was for.
 - Talking with villagers: right-click a villager or guard (or sneak + right-click with an empty hand, or the Talk key) to talk face to face. Replies fade in beside them, clear of their head and arms; "Trade" opens their trades, and guards settle fines (pay, work it off or serve the time).
 - Villagers react to "Leave" and to being walked away from, by how much they like you.
 - Setting: Talk Box on Right (left by default).
@@ -47,6 +54,11 @@
 - Villages are named before anyone visits: each village knows its nearest neighbours by name (Village Details, with how far and which way), and a village you've heard of has that name when you get there. Setting: Neighbour Villages (3).
 - A world village's families are worked out the first time it's seen: a woman and a man sharing a house are a couple, the village's children are theirs (two at most to a couple), and someone living alone may be a couple's grown child. Relatives are never paired, here or when villagers find partners later. A villager's page shows their partner and children.
 - A named wandering trader keeps what they think of you between visits.
+- Notices: a new Ledger page with up to five things the village needs, posted each morning.
+  - Wanted: goods it has run short of (the smiths' iron and coal, the fletcher's feathers, flint and string, leather, paper, wool where there's no shepherd, wheat, bread, logs). Bring them to the Elder, the Advisor, a title-holder or whoever needs them, a few at a time if you like; the village pays from its Treasury when it's all in, and everyone thinks a little better of you. Up for 3 days.
+  - Deliveries: a Delivery Chest of goods for one of the village's named neighbours, collected from the Elder with a manifest. Hand it to the other village's Elder, Advisor or a title-holder within 2-5 days (further takes longer, and pays more).
+  - The chest opens as a 3x3, and what's inside can be taken. It's checked against the manifest on delivery: anything missing cuts the pay, and more than 30% missing pays nothing; whoever checked it thinks less of you, and your own village thinks a good deal less of you and fines you when you're next there. The manifest now and then lists a little less than was packed.
+  - A chest that's burned, blown up or left to rot fails the delivery at once; one whose days run out is gone.
 
 ## 1.0.0
 - First release.

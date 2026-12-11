@@ -201,6 +201,7 @@ final class Dialogue {
             if (lost != null) {
                 replies.add(new String[] {"lost", "Lost {}", "", lost[2]});
             }
+            Notices.replies(level, mob, p, replies);
             if (Elder.elderOf(mob) != null && mob instanceof Villager) {
                 replies.add(new String[] {"affairs", "Affairs", ""});
             }
@@ -592,7 +593,14 @@ final class Dialogue {
             }
             case "bye" -> close(p, farewell(mob, regard));
             case "quiet" -> end(p, mob); // what they said was taken another way (a fine settled): no goodbyes
-            default -> close(p, walkedOff(mob, regard)); // Escape
+            default -> {
+                if (choice.startsWith("notice:")) {
+                    String said = Notices.choose(p, mob, choice);
+                    show(p, mob, "main", said);
+                } else {
+                    close(p, walkedOff(mob, regard)); // Escape
+                }
+            }
         }
     }
 
