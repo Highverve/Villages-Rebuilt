@@ -1,6 +1,12 @@
 # Village Voices changelog
 
-## Unreleased
+## 1.1.0
+
+### Highlights
+- **Talks in the Villages: Rebuilt talk box:** questions, reactions and riddles are answered right in the box.
+- **Smarter replies:** no more word-for-word repeats, and item facts that follow your modpack's recipes.
+
+### Changes
 - Answers questions asked in the Villages: Rebuilt talk box (same as "@Name" in chat), shown in the box rather than over their head.
 - Reactions to gifts, requests and returned items are spoken in the talk box when it's open.
 - Villagers open their lines in the Villages: Rebuilt talk box with their own catch-word ("Hrm.", "Pah!").

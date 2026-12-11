@@ -1,74 +1,139 @@
 # Villages: Rebuilt changelog
 
-## Unreleased
-- The Delivery Chest has its own crimson-and-gold screen, and looks like a small chest when held or dropped (the flat icon stays in the inventory).
-- Delivery Chests are just "Delivery Chest" now; the manifest travels inside the chest and gives the distance, direction and bearing in degrees (0 north, 90 east, as F3 reads) from the village that sent it, also shown on its tooltip and on the Notices page. Right-click a Delivery Chest in your inventory to open it, as with a bundle.
-- Neighbouring villages no longer include structures that only have "villager" in their name (statues, outcast camps) or ruins (remnants, overrun villages). A delivery to a place with nobody there is called off when you get there, with half pay and no fault, and that place isn't offered again. The same goes for a village built without a bell (some CTOV mountain villages): there's no Elder to take the chest. It looks for a while first, once the whole place has loaded; a place given a bell later (by you, say) is offered again once you're there.
-- Villages the world built without a bell (CTOV's alpine mountain, mesa and fortified plains villages, and any others like them) get one: once the village has loaded and its people are about, a bell goes up on a block of what its town centre is mostly built of, in an open spot on the ground near the middle (never on a roof, and never on glass). Once per village.
-- A village is recognised anywhere on its ground, not only inside its buildings and roads: "Hand Over" shows for an Elder standing between houses, and a bell goes up while you're above the rooftops.
+## 1.1.0
+
+### Highlights
+- **Talk with villagers:** right-click a villager, guard, child or wandering trader to talk face to face. Gift, deliver, settle a fine, buy a house or commission one, all in the talk box.
+- **Notices:** a new Ledger page of things the village needs: Wanted goods, Deliveries to neighbouring villages, Mail for its folk and Warnings for a neighbour's Elder.
+- **Village work and the Armory:** villagers work their trades with what the village has (smiths smelt and forge, fletchers make arrows, clerics brew, fishermen fish). Guards equip themselves from a new Armory chest.
+- **Named wandering traders:** four travellers with names, backstories and a signature item. Each visit they bring goods from one of thirteen trader sets, and on Market Day the village buys from them with its Treasury.
+- **Horde nights:** when monsters flood in, the bell sounds, everyone goes indoors and the doors are barricaded until dawn.
+- **Finding villages:** villages know their neighbours by name, distance and direction. An unvisited village's bell rings for you on the hour until you open its Ledger. Villages built without a bell get one.
+
+### Talking with villagers
+- Right-click a villager or guard (or sneak + right-click with an empty hand, or the Talk key) to talk face to face. Replies fade in beside them, clear of their head and arms. "Trade" opens their trades, and guards settle fines: pay, work it off or serve the time, with the guard saying the outcome.
+- "Gift" gives what you're holding. "Deliver" hands in a request from anywhere in your inventory ("Request" shows what they need). "Return" gives back a lost item ("Lost" asks where it went). Replies show the item's icon, with its name on hover.
+- The Elder's "Affairs":
+  - Houses: buy an empty house or sell yours back.
+  - Commission: order a house built, or get your stake again.
+  - Found Village: a Village Charter, at Standing 50.
+  - Threat: what the village needs dealt with.
+  - News: today's doings and last night's losses.
+  - Selling a raider's key, and History on Founders' Day.
+
+  Payment comes straight from your emeralds. Replies you can't afford or haven't earned are greyed, with the reason on hover.
+- Children: Talk, Play (Hide & Seek, or a Riddle with Village Voices) and Leave. Wandering traders: Talk, Trade, Travels and Leave.
+- The talk box shows how the villager regards you, top right: green above zero, red below.
+- Villagers react to "Leave", and to being walked away from, by how much they like you.
+- With Village Voices: "Talk" opens a question box that grows as you type. The answer types out in the talk box (speed in settings) and stays in chat without popping up.
+- Spatial GUI: the talk box stays put when the view moves. Screens are named for its screen list: VillagesRebuiltDialogue, VillagesRebuiltLedger, VillagesRebuiltChoice, VillagesRebuiltProfile and VillagesRebuiltSettings.
+- Setting: Talk Box on Right (left by default).
+
+### Notices and deliveries
+- Notices: a new Ledger page with up to five things the village needs, posted each morning.
+- Wanted: goods the village has run short of, such as the smiths' iron and coal, the fletcher's feathers, flint and string, leather, paper, wool where there's no shepherd, wheat, bread and logs.
+  - Bring them to the Elder, the Advisor, a title-holder or whoever needs them, a few at a time if you like.
+  - The village pays from its Treasury when it's all in, and everyone thinks a little better of you.
+  - Each notice is up for 3 days.
+- Deliveries: a Delivery Chest of goods for one of the village's named neighbours, collected from the Elder.
+  - Hand it to the other village's Elder, Advisor or a title-holder within 2-5 days. Further takes longer, and pays more.
+  - The manifest travels inside the chest. It gives the distance, direction and bearing in degrees (0 north, 90 east, as F3 reads) from the village that sent it.
+- The Delivery Chest has its own crimson-and-gold screen, and looks like a small chest when held or dropped.
+  - Right-click it in your inventory to open it, as with a bundle. Right-clicking it again, or the back arrow, returns you to your inventory.
+  - What's inside can be taken. It's checked against the manifest on delivery: anything missing cuts the pay, and more than 30% missing pays nothing. Whoever checked it thinks less of you, and your own village thinks a good deal less of you and fines you when you're next there.
+  - Now and then a manifest lists 10-20% less than was packed on one line, with the packed number crossed out.
+  - A chest that's burned, blown up or left to rot fails the delivery at once. One whose days run out is gone.
+- Mail: a Delivery Chest of 3-7 letters for folk in the village, from the Elder.
+  - Hand each to the villager named on it ("Letter" in the talk) within 2 days, for 1 emerald a letter and a little of their regard.
+  - Letters can be love letters, friendship letters, trading opportunities, letters from family in neighbouring villages, thank-you notes, invitations and overdue notices.
+  - A love letter from an unpartnered villager makes the two likelier to pair up, more so with each one.
+- Warnings: a sealed letter from the Elder to a neighbouring village's Elder, of trouble on the way: a rise in undead, an illager raid, wolves, bandits, blight or strange lights, vague on when. Deliver it within 2-4 days, for half what a supplies delivery pays.
+- A delivery to a place with nobody there, or to a village with no bell and so no Elder, is called off when you get there, with half pay and no fault. That place isn't offered again until it has a bell.
+
+### Village work and the Armory
+- Village work: once a day in working hours, villagers work their trade with what the village has. Master makes twice what a Novice does. Setting: Village Work.
+  - Fishermen keep two or three kinds of fish from what the fishing tables give where they live (modded fish included; nothing poisonous), and one more at Master.
+  - Farmers grow one crop of their own (a second at Master; surplus wheat is baled), and shepherds shear white wool, all into the supplies, a stack of each at most.
+  - Armorers, weaponsmiths and toolsmiths smelt the ore in the stores (any ore with a blast-furnace recipe).
+  - Butchers cook raw meat and fish (any smoker recipe, or a furnace recipe from food to food, so modded meats work).
+  - Armorers make iron armor for the Armory (diamond at Master, when there are diamonds), always the piece it has fewest of, up to 6 of each. Weaponsmiths make swords (up to 8), and leatherworkers leather armor (up to 4 of each piece).
+  - Fletchers make 4 arrows a day of their own, or 8-16 with flint and feathers in the stores, up to 64 in the Armory.
+  - Masons cut stone bricks from the Expeditions chest's stone (never the supplies' own), and fire bricks (no clay needed) with the rest of the day.
+  - Clerics keep three potions of their own (one always Healing; a fourth at Master). They brew one to three a day of whichever the supplies are shortest of, up to 3 of each, without ingredients.
+  - A villager's Ledger page shows what they made today, and what a farmer grows, a fisherman catches or a cleric brews.
+- The Armory: a new storehouse chest (Ledger → Storehouse) of swords and armor for the guards.
+  - A guard passing near a bell takes anything better than what they wear, and leaves the old piece in its place.
+  - By day, gear worn past half is handed in, and the village's smiths mend it free the next morning: an armorer for armor, a weaponsmith for weapons, a toolsmith for either.
+  - A world village's Armory starts with 3-7 iron swords and 2-3 sets of leather armor. A player-founded village's starts empty.
+  - The night levy takes its swords from the Armory and hands them (and any armor) back at dawn. With no swords left, nobody can be levied that night.
+  - The Armory Key: raiders can drop it alongside the others. A Marshal may open the Armory without one. The Storehouse page shows how many swords are left for the levy.
+- Tidying up: villagers pick up things within 3.5 blocks (was 2.5) and put them where they belong. Weapons, armor, shields and arrows go in the Armory, food in the supplies (a stack of each at most), and the rest in Disposal. What a player drops is still left for 30 seconds first.
+- Guards mend the village's iron golems by day: a golem below 70% health is patched with iron ingots from the supplies, until it's whole or the iron runs out.
+- Expeditions bring back more, to keep the workshops going:
+  - 8-14 finds a trip (was 5-10).
+  - Mining parties find ore three times as often, bring it back by the handful (2-5 a find), and sift a little flint from the gravel.
+  - Hunting parties bring back two animals' worth a find.
+  - The Emerald Mines, trading and dungeon raids are unchanged.
+- A village of 20 or more sends up to two expeditions of its own a day, when no player is its Voyager.
+
+### Wandering traders and Market Day
+- The world has four wandering traders, each named by a title or a calling rather than a surname (Old Marek, Saffi of the Oasis, Wenna of Willows, ...). Each has a backstory the AI starts from, and a signature item only they sell.
+  - Whoever turns up is one of them, the same person every visit, so Village Voices remembers them from village to village. They keep what they think of you between visits.
+  - One who dies is gone for good, and a new trader with a new name takes their place.
+  - They're in data/villages_rebuilt/wandering_traders/, so a datapack or another mod can change them, add more or take some out.
+- Trader sets: each visit, a trader brings 3-5 goods from one of thirteen sets. These replace vanilla's common stock (flowers, saplings, seeds, dyes and the like); the rare offer and their signature item stay.
+  - The sets are Old Growth Lumberyard, Blast Quarry, Bright Kiln Pottery, Distant Dyeworks, Woven Weavery, Ancient Grain Bakery, Deepsea Fish Market, Lamplighter's Ship-Shop, Sage Scribe, Emberglass Works, The Apothecary's Assistant, Anvil's Armory and Ore Emporium.
+  - A visit never brings the same set as either of the last two.
+  - "Travels" in the talk has the trader tell where they've been.
+  - The sets are in data/villages_rebuilt/trader_sets/. Patterns can cover whole families of items ("*:*_log" brings modded logs too), and a list of other-dimension items is left out of overworld sets. Datapacks and mods can add, change or remove sets.
+- The Folk page lists the traders you've met under Travellers, with their visits, regard and when you last saw them ("last seen 3 hours ago").
+- Market Day: the morning notice says when the trader comes ("a wandering trader arrives at 7am"), and their arrival names them and the stall their goods are from.
+- Market Day buying: half an hour after a wandering trader reaches a village on Market Day, the village buys 2-3 of the goods from their stall.
+  - It buys what it needs most first: gaps in the Armory, ore and ingots for its smiths, blocks for its builders, and food when the stores are low.
+  - Each is bought as many times as the offer allows, without leaving the stall bare.
+  - It pays from the Treasury without the tax, and spends no more than its share of what's there, less what notices have promised.
+  - Weapons and armor go in the Armory, the rest in the Supplies.
+  - Setting: Market Buying (25% of the Treasury; 0 turns it off).
+- Wandering traders no longer sell the Village Hammer (the Elder still does).
+
+### Villages and their people
+- Villages are named before anyone visits. Each village knows its nearest neighbours by name (Village Details, with how far and which way), and a village you've heard of has that name when you get there. Setting: Neighbour Villages (3).
+- A world village's families are worked out the first time it's seen.
+  - A woman and a man sharing a house are a couple, and the village's children are theirs (two at most to a couple).
+  - Someone living alone may be a couple's grown child.
+  - Relatives are never paired, here or when villagers find partners later.
+  - A villager's page shows their partner and children.
+- The Ledger's Villagers page is now Folk, under headings:
+  - Village: the Elder, the Advisor and title-holders first, in that order.
+  - Guards: standing guards; the night levy stay with the village.
+  - Families: each couple and their children.
+  - Travellers.
+- Bell calls: until you open a village's Ledger, its centre bell rings for you (only you hear it) on the hour from 8am to 6pm. It's two strokes, heard up to 96 blocks away, so a big village's centre can be found by ear. Setting: Bell Calls (0 turns it off).
+- Villages the world built without a bell get one. These include CTOV's alpine mountain, mesa and fortified plains villages, and any others like them.
+  - Once the village has loaded and its people are about, a bell goes up near the middle of its town centre, on a block of what the centre is mostly built of.
+  - The spot is open and on the ground: never on a roof, and never on glass.
+  - It happens once per village.
+- Propose a Title: you can put yourself forward, if you're a resident in fair standing; the village votes on it.
+- Horde nights: when enough monsters (12 by default) get inside the walls at night, the Marshal or Elder sounds the bell.
+  - Everyone goes indoors, and the doors of their houses (within 12 blocks of a bed) are barricaded until dawn.
+  - Zombies batter at barricaded doors but can't break them.
+  - Settings: Horde Alarm, Horde Size.
+- A full jail makes room for a caught zombie villager: the monster held longest is put to death early and the zombie villager takes its cell. A player or another zombie villager is never put to death this way.
+- Houses for sale now include modded village houses (ChoiceTheorem's Overhauled Village and others), not just vanilla's.
+- Village Voices knows what this mod's items are (the Elder sells the hammer, framer, marker, charter and stakes).
+
+### Fixes
+- A village is recognised anywhere on its ground, not only inside its buildings and roads: "Hand Over" shows for an Elder standing between houses.
+- Neighbouring villages no longer include structures that only have "villager" in their name (statues, outcast camps) or ruins (remnants, overrun villages).
 - Fighting off an animal that attacked you first (a snake, an angry wolf) is no longer animal abuse.
 - A lapsed community service now says which village it was for.
-- Talking with villagers: right-click a villager or guard (or sneak + right-click with an empty hand, or the Talk key) to talk face to face. Replies fade in beside them, clear of their head and arms; "Trade" opens their trades, and guards settle fines (pay, work it off or serve the time).
-- Villagers react to "Leave" and to being walked away from, by how much they like you.
-- Setting: Talk Box on Right (left by default).
-- With Village Voices: "Talk" opens a question box in the talk; the answer types out in the box (speed in settings) and stays in chat without popping up.
-- The question box is a borderless charcoal panel that grows as you type.
-- In the talk: "Gift" gives what you're holding, "Deliver" hands in a request from anywhere in your inventory ("Request" shows what they need), and "Return" gives back a lost item ("Lost" asks where it went). Replies show the item's icon (hover it for the name). They thank you in the box; with Village Voices' AI on, it answers in its own words.
-- Talk replies read as short actions (Pay, Community Service, Jail Time, Back), not lines spoken for you.
-- The Elder's "Affairs" in the talk: Houses (buy an empty house or sell yours back), Commission (order a house built, or get your stake again), Found Village (a Village Charter, at Standing 50), Threat (what the village needs dealt with), News (today's doings and last night's losses), selling a raider's key, and History on Founders' Day. Payment comes straight from your emeralds; replies you can't afford or haven't earned are greyed, with the reason on hover.
-- Children have a talk too: Talk, Play (Hide & Seek, or a Riddle with Village Voices, which goes straight to the question box so you can answer it) and Leave. Wandering traders: Talk, Trade and Leave.
-- Settling a fine in the talk: the guard says the outcome (the community service task, "Paid in full", "Come along, then") instead of a chat message.
-- The Elder, the Advisor and title-holders never take up arms as guards (the Elder could pick up a fallen guard's sword).
-- An Elder who becomes a guard (or is otherwise no longer a villager) gives up the place to the next eldest at once, instead of days later.
-- Houses for sale now include modded village houses (ChoiceTheorem's Overhauled Village and others), not just vanilla's.
-- Talk sub-pages (Affairs, Houses, Commission, Play, a fine) show Back only: Talk and Leave stay on the main page.
-- The Ledger's Villagers page is now Folk, under headings: Village (the Elder, the Advisor and title-holders first, in that order), Guards (standing guards; the night levy stay with the village), Families (each couple and their children) and Travellers (the wandering traders you've met, with their visits and regard, and any who died).
-- The talk box shows how the villager regards you (top right: green above zero, red below).
-- Horde nights: when enough monsters (12 by default) get inside the walls at night, the Marshal or Elder sounds the bell; everyone goes indoors and the doors of their houses (within 12 blocks of a bed) are barricaded until dawn. Zombies batter at barricaded doors but can't break them. Settings: Horde Alarm, Horde Size.
-- Spatial GUI: the talk box stays put when the view moves. Screens are named for its screen list (VillagesRebuiltDialogue, VillagesRebuiltLedger, VillagesRebuiltChoice, VillagesRebuiltProfile, VillagesRebuiltSettings).
-- A jobless Elder now opens a trade screen of their own for the village tools (Minecraft used to close it at once).
 - Community service: handing today's named goods to the named villager counts, even if the guard never assigned it.
+- The Elder, the Advisor and title-holders never take up arms as guards. The Elder could pick up a fallen guard's sword.
+- An Elder who becomes a guard (or is otherwise no longer a villager) gives up the place to the next eldest at once, instead of days later.
+- A jobless Elder now opens a trade screen of their own for the village tools. Minecraft used to close it at once.
 - Jail cells: spots on modded ground and grass, Terrain Slabs, hillsides (up to 4 blocks of slope) and under tree canopy now count.
 - The Overview's "Today" line shows two votes at the same hour once ("2 votes at 3pm").
 - Golem builders no longer get stuck being moved to a ledge and falling, over and over.
-- Propose a Title: you can put yourself forward (residents in fair standing); the village votes on it.
-- Village Voices knows what this mod's items are (the Elder sells the hammer, framer, marker, charter and stakes).
-- The Armory: a new storehouse chest (Ledger → Storehouse) of swords and armor for the guards. A guard passing near a bell takes anything better than what they wear and leaves the old piece in its place. By day, gear worn past half is handed in, and the village's smiths mend it free the next morning (an armorer for armor, a weaponsmith for weapons, a toolsmith for either).
-- A world village's Armory starts with 3-7 iron swords and 2-3 sets of leather armor. A player-founded village's starts empty.
-- The night levy takes its swords from the Armory and hands them (and any armor) back at dawn. With no swords left, nobody can be levied that night.
-- The Armory Key: raiders can drop it alongside the others. A Marshal may open the Armory without one. The Storehouse page shows how many swords are left for the levy.
-- Tidying up: villagers pick up things within 3.5 blocks (was 2.5) and put them where they belong: weapons, armor, shields and arrows in the Armory, food in the supplies (a stack of each at most), the rest in Disposal. What a player drops is still left 30 seconds first.
-- Village work: once a day in working hours, villagers work their trade with what the village has, more at higher levels (Master makes twice what a Novice does). Setting: Village Work.
-  - Fishermen keep two or three kinds of fish, picked from what the fishing tables give where they live (modded fish included; nothing poisonous), and one more at Master. Farmers grow one crop of their own (a second at Master; surplus wheat is baled), shepherds shear white wool: all into the supplies, a stack of each at most.
-  - Armorers, weaponsmiths and toolsmiths smelt the ore in the stores (any ore with a blast-furnace recipe); butchers cook raw meat and fish (any smoker recipe, or a furnace recipe from food to food, so modded meats work).
-  - Armorers make iron armor for the Armory (diamond at Master, when there are diamonds), always the piece it has fewest of, up to 6 of each. Weaponsmiths make swords (up to 8), leatherworkers leather armor (up to 4 of each piece).
-  - Fletchers make 4 arrows a day of their own, or 8-16 with flint and feathers in the stores (up to 64 in the Armory).
-  - Masons cut stone bricks from the Expeditions chest's stone (never the supplies' own) and fire bricks (no clay needed) with the rest of the day.
-  - Clerics keep three potions of their own (one always Healing; a fourth at Master) and brew one to three a day, whichever the supplies are shortest of (up to 3 of each), without ingredients.
-  - A villager's Ledger page shows what they made today, and what a farmer grows, a fisherman catches or a cleric brews.
-- Guards mend the village's iron golems by day: a golem below 70% health is patched with iron ingots from the supplies until it's whole or the iron runs out.
-- Expeditions bring back more, to keep the workshops going: 8-14 finds a trip (was 5-10); mining parties find ore three times as often and bring it back by the handful (2-5 a find), and sift a little flint from the gravel; hunting parties bring back two animals' worth a find. The Emerald Mines, trading and dungeon raids are unchanged.
-- A village of 20 or more sends up to two expeditions of its own a day (when no player is its Voyager).
-- A full jail makes room for a caught zombie villager: the monster held longest is put to death early and the zombie villager takes its cell (never a player or another zombie villager).
-- Wandering traders: the world has four, each with a name of their own from a traders' list (Old Marek, Saffi of the Oasis, Wenna of Willows, ...), named by a title or a calling rather than a surname. Each has a backstory the AI starts from, and a specialty item only they sell. They're all in data/villages_rebuilt/wandering_traders/, so a datapack or another mod can change them, add more, or take some out. Whoever turns up is one of them, the same person every visit, so Village Voices remembers them from village to village. One who dies is gone for good, and a new trader with a new name takes their place.
-- Villages are named before anyone visits: each village knows its nearest neighbours by name (Village Details, with how far and which way), and a village you've heard of has that name when you get there. Setting: Neighbour Villages (3).
-- A world village's families are worked out the first time it's seen: a woman and a man sharing a house are a couple, the village's children are theirs (two at most to a couple), and someone living alone may be a couple's grown child. Relatives are never paired, here or when villagers find partners later. A villager's page shows their partner and children.
-- A named wandering trader keeps what they think of you between visits.
-- The Folk page shows when you last saw a trader anywhere ("last seen 3 hours ago", "about now"), not when they were last at this village.
-- Wandering traders bring a different stall's goods each visit, in place of vanilla's common stock (flowers, saplings, seeds, dyes and the like; the rare offer and their own specialty stay): 3-5 items from one of thirteen trader sets (Old Growth Lumberyard, Blast Quarry, Bright Kiln Pottery, Distant Dyeworks, Woven Weavery, Ancient Grain Bakery, Deepsea Fish Market, Lamplighter's Ship-Shop, Sage Scribe, Emberglass Works, The Apothecary's Assistant, Anvil's Armory, Ore Emporium), never the same as either of the last two visits. "Travels" in the talk has them tell where they've been. The sets are in data/villages_rebuilt/trader_sets/, with patterns for whole families of items ("*:*_log" brings modded logs too) and a list of other-dimension items an overworld set leaves out; datapacks and mods can add, change or remove them.
-- Market Day: the morning notice says when the trader comes ("a wandering trader arrives at 7am. Prices are a little lower."), and their arrival names them and the stall their goods are from.
-- Wandering traders no longer sell the Village Hammer (the Elder still does).
-- Delivery Chest: right-clicking it again in its own screen, or the back arrow in the corner, returns to your inventory (Escape closes it outright), and its icon shows open while it is.
-- Bell calls: until you open a village's Ledger, its centre bell rings for you (only you hear it) on the hour from 8am to 6pm, two strokes, heard up to 96 blocks away, so a big village's centre can be found by ear. Setting: Bell Calls (0 turns it off).
-- Market Day buying: half an hour after a wandering trader reaches a village on Market Day, the village buys 2-3 of the goods from their stall, what it needs most first (gaps in the Armory, ore and ingots for its smiths, blocks for its builders, food when the stores are low), each as many times as the offer allows, without leaving the stall bare. It pays from the Treasury without the tax, spends no more than its share of what's there (less what notices have promised), and puts weapons and armor in the Armory and the rest in the Supplies. Setting: Market Buying (25% of the Treasury; 0 turns it off).
-- Notices: a new Ledger page with up to five things the village needs, posted each morning.
-  - Wanted: goods it has run short of (the smiths' iron and coal, the fletcher's feathers, flint and string, leather, paper, wool where there's no shepherd, wheat, bread, logs). Bring them to the Elder, the Advisor, a title-holder or whoever needs them, a few at a time if you like; the village pays from its Treasury when it's all in, and everyone thinks a little better of you. Up for 3 days.
-  - Deliveries: a Delivery Chest of goods for one of the village's named neighbours, collected from the Elder with a manifest. Hand it to the other village's Elder, Advisor or a title-holder within 2-5 days (further takes longer, and pays more).
-  - The chest opens as a 3x3, and what's inside can be taken. It's checked against the manifest on delivery: anything missing cuts the pay, and more than 30% missing pays nothing; whoever checked it thinks less of you, and your own village thinks a good deal less of you and fines you when you're next there. The manifest now and then lists a little less than was packed.
-  - A chest that's burned, blown up or left to rot fails the delivery at once; one whose days run out is gone.
-  - Mail: a Delivery Chest of 3-7 letters for folk in the village, from the Elder. Hand each to the villager named on it ("Letter" in the talk) within 2 days, for 1 emerald a letter and a little of their regard. Love letters, friendship letters, trading opportunities, letters from family in neighbouring villages, thank-you notes, invitations and overdue notices. A love letter from an unpartnered villager makes the two likelier to pair up (more so with each one).
-  - Warnings: a sealed letter from the Elder to a neighbouring village's Elder, of trouble on the way (a rise in undead, an illager raid, wolves, bandits, blight, strange lights), vague on when. Within 2-4 days, for half what supplies pay.
-  - A manifest's mistake is bigger now (10-20% short on one line), and looks like one: the packed number crossed out, the smaller one written beside it.
 
 ## 1.0.0
 - First release.

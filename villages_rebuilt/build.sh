@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds villages_rebuilt-1.0.0.jar against the launcher's installed NeoForge 21.1.267 libraries.
+# Builds villages_rebuilt-1.1.0.jar against the launcher's installed NeoForge 21.1.267 libraries.
 # Usage (Git Bash): ./build.sh 
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd -W 2>/dev/null || pwd)"
@@ -28,5 +28,5 @@ ARGS="$OUT/javac-args.txt"
 "$JDK/javac" --release 21 -encoding UTF-8 -nowarn -proc:none -d "$OUT/classes" "@$ARGS"
 cp -r "$HERE/res/." "$OUT/classes/"
 cp "$HERE/../LICENSE" "$OUT/classes/META-INF/LICENSE" 2>/dev/null || { mkdir -p "$OUT/classes/META-INF"; cp "$HERE/../LICENSE" "$OUT/classes/META-INF/LICENSE"; }
-"$JDK/jar" --create --file "$OUT/villages_rebuilt-1.0.0.jar" -C "$OUT/classes" .
-echo "Built $OUT/villages_rebuilt-1.0.0.jar"
+"$JDK/jar" --create --file "$OUT/villages_rebuilt-1.1.0.jar" -C "$OUT/classes" .
+echo "Built $OUT/villages_rebuilt-1.1.0.jar"
