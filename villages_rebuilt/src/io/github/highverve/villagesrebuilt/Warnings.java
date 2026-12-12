@@ -63,14 +63,16 @@ final class Warnings {
             return "~Someone's already gone with that one.";
         }
         String from = Standing.placeName(level, main);
-        String text = "To the Elder of " + n.targetName + ",\n\n" + body(n.warning) + "\n\nWith care,\nthe Elder of " + from;
-        String title = "Warning: " + n.warning;
+        // the sign-off on a page of its own: a long warning fills the first
+        String text = "To the Elder of " + n.targetName + ",\n\n" + body(n.warning);
+        String sign = "With care,\nthe Elder of " + from;
+        String title = n.warning;
         if (title.length() > 32) {
             title = title.substring(0, 32);
         }
         ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
         book.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(Filterable.passThrough(title), "The Elder of " + from, 0,
-                List.of(Filterable.passThrough(Component.literal(text))), true));
+                List.of(Filterable.passThrough(Component.literal(text)), Filterable.passThrough(Component.literal(sign))), true));
         book.set(DataComponents.LORE, new ItemLore(List.of(
                 Component.literal("For " + n.targetName).withStyle(st -> st.withItalic(false).withColor(ChatFormatting.GOLD)),
                 Component.literal(Notices.way(n) + " of " + from).withStyle(st -> st.withItalic(false).withColor(ChatFormatting.GRAY)))));
@@ -109,6 +111,8 @@ final class Warnings {
             return "~You haven't got it on you.";
         }
         Notices.drop(vk, n);
+        Notices.carried(vk, p, "a sealed message (a warning of " + n.warning.toLowerCase(java.util.Locale.ROOT) + ") to "
+                + n.targetName, "their Elder took it seriously and thanked them");
         BlockPos home = BlockPos.of(n.home);
         long paid = Treasury.take(level, home, n.pay, "a warning carried to " + n.targetName);
         Notices.pay(p, (int) paid);

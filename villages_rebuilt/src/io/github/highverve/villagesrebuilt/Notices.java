@@ -90,6 +90,28 @@ final class Notices {
         String warning = "";
     }
 
+    /** A delivery finished: whose, what, to where, how it went, and the day. */
+    static final class Carried {
+        String vkey = "", player = "", what = "", how = "";
+        long day;
+    }
+
+    /** Remembers a finished delivery for its home village to ask about (for 3 days). */
+    static void carried(String vk, ServerPlayer p, String what, String how) {
+        if (LifeState.data.carried == null) {
+            LifeState.data.carried = new ArrayList<>();
+        }
+        long day = today(p.serverLevel());
+        LifeState.data.carried.removeIf(c -> day - c.day > 3);
+        Carried c = new Carried();
+        c.vkey = vk;
+        c.player = p.getUUID().toString();
+        c.what = what;
+        c.how = how;
+        c.day = day;
+        LifeState.data.carried.add(c);
+    }
+
     /** Regard and fines owed at a village the player isn't at now: settled when they're next there. */
     static final class Due {
         String vkey = "", dim = "", player = "", why = "";
@@ -262,7 +284,11 @@ final class Notices {
         // important: mail, deliveries and warnings, as many as the village's size allows
         int room = maxImportant(folk.size()) - (int) list.stream().filter(Notices::important).count();
         for (int slot = 0; slot < room; slot++) {
-            if (list.stream().noneMatch(n -> n.kind.equals("mail")) && r.nextInt(3) == 0) {
+            // a kind not up already, where one's left: a message beside a chest beside the mail, not two of one
+            boolean hasMail = list.stream().anyMatch(n -> n.kind.equals("mail"));
+            boolean hasChest = list.stream().anyMatch(n -> n.kind.equals("delivery"));
+            boolean hasMessage = list.stream().anyMatch(n -> n.kind.equals("warning"));
+            if (!hasMail && (hasChest && hasMessage || r.nextInt(3) == 0)) {
                 // mail: letters for folk here (one bag at a time)
                 Notice n = Mail.post(level, main, folk, r, day);
                 if (n != null && n.pay <= purse) {
@@ -295,7 +321,8 @@ final class Notices {
             n.posted = day;
             n.until = day + BOARD_DAYS - 1;
             n.home = main.asLong();
-            if (r.nextInt(10) < 4) { // a warning instead: a sealed letter, lighter work and lighter pay
+            boolean message = hasChest && !hasMessage || (hasChest == hasMessage && r.nextInt(10) < 4);
+            if (message) { // a sealed message (a warning) instead: lighter work and lighter pay
                 n.kind = "warning";
                 n.warning = Warnings.pick(r);
                 n.days = (int) Math.min(4, 2 + to.dist() / 800);
@@ -352,9 +379,9 @@ final class Notices {
                 }
                 boolean warn = n.kind.equals("warning");
                 if (warn && n.taken < 0) {
-                    when = "Collect the warning from the Elder · " + n.days + " days to deliver";
+                    when = "Collect the message from the Elder · " + n.days + " days to deliver";
                 }
-                out.add(new Net.Row(warn ? "Carry a warning to " + n.targetName : "Deliver supplies to " + n.targetName,
+                out.add(new Net.Row(warn ? "Carry a message to " + n.targetName : "Deliver supplies to " + n.targetName,
                         way(n) + " · " + pay + " · " + when,
                         List.of(warn ? "minecraft:written_book" : "villages_rebuilt:delivery_chest"), "", ""));
             }
@@ -380,6 +407,29 @@ final class Notices {
     }
 
     /** The talk box's notice replies for this villager: id, label, tip, icon. */
+    /** The Elder's Affairs > Notices: the important notices waiting to be carried (chests, letters, messages). */
+    static void takeReplies(ServerLevel level, Mob mob, List<String[]> out) {
+        BlockPos bell = Crimes.bell(level, mob.blockPosition(), 96);
+        BlockPos main = bell == null ? null : Crimes.main(level, bell);
+        if (main == null || Elder.elderOf(mob) == null) {
+            return;
+        }
+        for (Notice n : of(level, main)) {
+            if (n.taken >= 0) {
+                continue;
+            }
+            switch (n.kind) {
+                case "delivery" -> out.add(new String[] {"notice:take:" + n.id, "Chest for " + n.targetName + " {}", "",
+                        "villages_rebuilt:delivery_chest"});
+                case "mail" -> out.add(new String[] {"notice:take:" + n.id, "Letters {}", "", "minecraft:paper"});
+                case "warning" -> out.add(new String[] {"notice:take:" + n.id, "Message for " + n.targetName + " {}", "",
+                        "minecraft:written_book"});
+                default -> {
+                }
+            }
+        }
+    }
+
     static void replies(ServerLevel level, Mob mob, ServerPlayer p, List<String[]> out) {
         if (!(mob instanceof Villager) || mob.isBaby()) {
             return;
@@ -394,16 +444,6 @@ final class Notices {
                     if (have > 0) {
                         int give = Math.min(have, n.count - n.given);
                         out.add(new String[] {"notice:give:" + n.id, "Bring {}", "", n.item + "*" + give});
-                    }
-                } else if (n.taken < 0 && Elder.elderOf(mob) != null) {
-                    switch (n.kind) {
-                        case "delivery" -> out.add(new String[] {"notice:take:" + n.id, "Chest for " + n.targetName + " {}", "",
-                                "villages_rebuilt:delivery_chest"});
-                        case "mail" -> out.add(new String[] {"notice:take:" + n.id, "Letters {}", "", "minecraft:paper"});
-                        case "warning" -> out.add(new String[] {"notice:take:" + n.id, "Warning for " + n.targetName + " {}", "",
-                                "minecraft:written_book"});
-                        default -> {
-                        }
                     }
                 }
             }
@@ -616,11 +656,22 @@ final class Notices {
         String me = p.getUUID().toString(), you = p.getName().getString();
         long day = today(level);
         List<String> out = new ArrayList<>();
+        if (LifeState.data.carried != null) {
+            String k1 = Builds.vkey(level, bell), k2 = Builds.vkey(level, Crimes.main(level, bell));
+            for (Carried c : LifeState.data.carried) {
+                if (c.player.equals(me) && (c.vkey.equals(k1) || c.vkey.equals(k2)) && day - c.day <= 3) {
+                    out.add(you + " recently carried " + c.what + " for this village (" + (day == c.day ? "today"
+                            : day - c.day == 1 ? "yesterday" : (day - c.day) + " days ago") + "; " + c.how + "). If it"
+                            + " comes up, or early in the talk, show you know about it and ask them a question about it"
+                            + " (how it was received, how the road was); don't act as if you've never heard of it.");
+                }
+            }
+        }
         for (Notice n : of(level, bell)) {
             if (!n.kind.equals("delivery") && !n.kind.equals("warning") || n.targetName.isEmpty()) {
                 continue;
             }
-            String what = n.kind.equals("warning") ? "a warning to " + n.targetName : "a chest of supplies to " + n.targetName;
+            String what = n.kind.equals("warning") ? "a sealed message (a warning) to " + n.targetName : "a chest of supplies to " + n.targetName;
             String where = n.targetName + " is " + n.dist + " blocks " + n.dir + " of this village (exactly that; never"
                     + " guess another number)";
             if (n.taken >= 0 && n.taker.equals(me)) {
@@ -792,6 +843,8 @@ final class Notices {
             line = short_ > 0.30 ? "~Half of this is missing. I'll be sending word to " + Standing.placeName(level, home) + ", you can be sure."
                     : "~Some of this is missing. " + Standing.placeName(level, home) + " will hear about it.";
         }
+        carried(vk, p, "a chest of supplies to " + n.targetName, missing == 0 ? "it all arrived as the manifest said"
+                : "some of it was missing when it got there");
         LifeState.save();
         VillagesRebuilt.LOG.info("[villages_rebuilt] {} delivered supplies to {} ({} of {} missing)", p.getName().getString(),
                 n.targetName, missing, listed);

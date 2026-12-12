@@ -35,6 +35,12 @@ final class CameraView {
     private static boolean active;
     private static int mode;
     private static Screen back;
+    /**
+     * The screen to go back to once the view is over, a few frames on: the game's camera only catches up with the
+     * player's own view at the next frame, and Spatial GUI hangs a screen where the camera looks as it opens.
+     */
+    private static Screen reopen;
+    private static int reopenIn;
     private static Marker cam;
     private static boolean hudWas;
     private static long mouseAt;
@@ -225,6 +231,13 @@ final class CameraView {
     }
 
     private static void frame() {
+        if (reopen != null && --reopenIn <= 0) {
+            Minecraft rc = Minecraft.getInstance();
+            if (rc.screen == null && rc.player != null) {
+                rc.setScreen(reopen);
+            }
+            reopen = null;
+        }
         if (!active) {
             return;
         }
@@ -335,6 +348,9 @@ final class CameraView {
             mc.player.yRotO = yawWas;
             mc.player.setXRot(pitchWas);
             mc.player.xRotO = pitchWas;
+            mc.player.setYHeadRot(yawWas);
+            mc.player.yHeadRotO = yawWas;
+            mc.player.yBodyRot = yawWas;
         }
         mc.options.hideGui = hudWas;
         if (typeWas != null) {
@@ -344,7 +360,8 @@ final class CameraView {
         back = null;
         cam = null;
         if (reopen && to != null && mc.player != null) {
-            mc.setScreen(to);
+            CameraView.reopen = to;
+            reopenIn = 3;
         }
     }
 }

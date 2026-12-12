@@ -74,6 +74,19 @@ final class Ledger {
         }
     }
 
+    /**
+     * The client's side of a plain right-click on a bell: the click is the bell's (the Ledger, a vote), so whatever's in
+     * hand isn't used as well (eaten, thrown, placed). The server still gets the click. Sneaking leaves it alone.
+     */
+    static void onClientBell(PlayerInteractEvent.RightClickBlock e) {
+        if (e.isCanceled() || !e.getLevel().isClientSide() || e.getEntity().isSecondaryUseActive()
+                || !(e.getLevel().getBlockState(e.getPos()).getBlock() instanceof BellBlock)) {
+            return;
+        }
+        e.setCanceled(true);
+        e.setCancellationResult(InteractionResult.SUCCESS);
+    }
+
     static void onRightClickBell(PlayerInteractEvent.RightClickBlock e) {
         if (e.isCanceled() || !(e.getLevel() instanceof ServerLevel level) || !(e.getEntity() instanceof ServerPlayer p)
                 || e.getHand() != InteractionHand.MAIN_HAND
@@ -431,7 +444,7 @@ final class Ledger {
                 : "in " + left + " days"), List.of("minecraft:composter"), "Open", "store:disposal"));
 
         Net.show(p, new Net.Board("ledger", place, stage(level, bell, folk.size() + guards.size()) + " Ledger", Roles.gate(level, bell, p, List.of(
-                new Net.Page("Overview", over, overButtons).withLinks(1, 9, 2, 3, 11, 20, 19, 4, NOTICES).withCorner("goto:" + DETAILS)
+                new Net.Page("Overview", over, overButtons).withLinks(1, NOTICES, 2, 3, 9, 11, 20, 4, 19).withCorner("goto:" + DETAILS)
                         .withIcon(Seals.icon(level, bell))
                         .withView(Signs.above(level, bell)).withTools(Testing.allowed(p) ? "goto:" + TESTING : ""),
                 new Net.Page("Folk", rows, List.of(), true).withIcon("minecraft:totem_of_undying"),

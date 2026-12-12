@@ -85,6 +85,12 @@ final class Votes {
         boolean remarked;
         /** Everyone called to the bell for this vote, let go when it's over. */
         Set<UUID> gathered = new HashSet<>();
+        /** In the talk box: what was last said aloud (an item read out, or its outcome). */
+        String line = "";
+        /** An outcome being heard before the next item is read (game time it ends; 0 = none). */
+        long pauseUntil;
+        /** Players who left the vote (Leave, or Escape): silent on every item today, unless they come back at the bell. */
+        Set<UUID> left = new HashSet<>();
     }
 
     private static final Map<String, Session> LIVE = new HashMap<>();
@@ -978,10 +984,14 @@ final class Votes {
         if (verdict == 0) {
             return "Couldn't tell if that was a yes or a no. Try \"@vote yes\" or \"@vote no\".";
         }
+        if (s.pauseUntil > 0) {
+            return "Wait for the next item to be read.";
+        }
         s.cast.put(p.getUUID(), verdict);
         Item it = s.pr.items.get(s.idx);
         if (p.level() instanceof ServerLevel level) {
             speak(level, s.bell, p.getName().getString(), verdict > 0 ? "Aye." : "Nay.");
+            refresh(level, s);
         }
         return "You voted " + (verdict > 0 ? "for" : "against") + ": " + it.label + ".";
     }
@@ -1034,12 +1044,8 @@ final class Votes {
         String lead = n == 1 ? "" : s.idx == 0 ? "First, " : s.idx == n - 1 ? "And last, " : "Next, ";
         speak(level, s.bell, reader == null ? "Vote" : reader, reader(level, s.bell),
                 lead + s.pr.byName + " proposes we " + said(it.label) + ". Who's for it?");
-        for (ServerPlayer p : present(level, s.bell)) {
-            if (Laws.mayVote(level, s.bell, p)) {
-                p.displayClientMessage(Component.literal("Vote with \"@vote yes\" or \"@vote no\" (open chat)")
-                        .withStyle(ChatFormatting.YELLOW), true);
-            }
-        }
+        s.line = capital(lead + s.pr.byName + " proposes we " + said(it.label) + ". Who's for it?");
+        openBoxes(level, s);
     }
 
     /** An item's label as it's said aloud, mid-sentence: "Raise the tax to 15%" becomes "raise the tax to 15%". */
@@ -1089,6 +1095,14 @@ final class Votes {
             }
             return;
         }
+        if (s.pauseUntil > 0) {
+            if (now < s.pauseUntil) {
+                return; // the outcome is heard before the next item
+            }
+            s.pauseUntil = 0;
+            next(level, s, b);
+            return;
+        }
         if ((now / 20) % 5 == 0) {
             int left = s.pr.items.size() - s.idx;
             for (int i = s.pi + 1; i < s.prs.size(); i++) {
@@ -1108,6 +1122,7 @@ final class Votes {
             s.cast.put(m.getUUID(), yes ? 1 : -1);
             java.util.Random r = new java.util.Random(m.getUUID().getLeastSignificantBits() + s.idx);
             speak(level, s.bell, m.getName().getString(), m, yes ? AYE[r.nextInt(AYE.length)] : NAY[r.nextInt(NAY.length)]);
+            refresh(level, s);
         }
         boolean villagersDone = s.spoken >= s.voters.size();
         boolean playersDone = true;
@@ -1125,8 +1140,8 @@ final class Votes {
         for (int c : s.cast.values()) {
             if (c > 0) {
                 yes++;
-            } else {
-                no++;
+            } else if (c < 0) {
+                no++; // 0 is silent
             }
         }
         it.yes = yes;
@@ -1142,6 +1157,7 @@ final class Votes {
                 : (pick == 0 ? "The motion to " + said(it.label) + " fails, " + count + "."
                         : "Then we won't " + said(it.label) + ". " + capital(words(yes)) + " for, " + words(no) + " against.");
         speak(level, s.bell, reader == null ? "Vote" : reader, reader(level, s.bell), capital(verdict));
+        s.line = capital(verdict);
         Treasury.note(level, s.bell, "Vote: " + it.label + " — " + it.result.toLowerCase(java.util.Locale.ROOT));
         b.past.add("Day " + (s.pr.day + 1) + ": " + it.label + " — " + it.result.toLowerCase(java.util.Locale.ROOT));
         while (b.past.size() > 40) {
@@ -1152,6 +1168,18 @@ final class Votes {
         } else {
             failed(level, s.pr, it);
         }
+        boolean last = s.idx + 1 >= s.pr.items.size() && s.pi + 1 >= s.prs.size();
+        if (last) {
+            refresh(level, s); // the last outcome stays in the box until they leave it
+            next(level, s, b);
+            return;
+        }
+        s.pauseUntil = now + 80; // heard in the box a moment before the next item
+        refresh(level, s);
+    }
+
+    /** On to the next item, the next proposal, or (all decided) the end of the vote. */
+    private static void next(ServerLevel level, Session s, Book b) {
         if (s.idx + 1 < s.pr.items.size()) {
             startItem(level, s);
             return;
@@ -1167,6 +1195,155 @@ final class Votes {
         b.queue.removeAll(s.prs);
         LifeState.save();
         LIVE.remove(s.vk);
+        Dialogue.voteOver(level, s.vk, s.line);
+    }
+
+    // ---------------------------------------------------------------- the vote in the talk box
+
+    /** Who the box sits beside: the one reading, else the proposer, else a voter at the bell. */
+    private static Mob anchor(ServerLevel level, Session s) {
+        Mob m = reader(level, s.bell);
+        if (m == null && s.pr != null && !s.pr.byPlayer) {
+            m = mob(level, s.pr.by);
+        }
+        if (m == null || !m.isAlive()) {
+            m = null;
+            for (Mob v : able(level, s.bell, AT_BELL)) {
+                if (m == null || v.distanceToSqr(s.bell.getCenter()) < m.distanceToSqr(s.bell.getCenter())) {
+                    m = v;
+                }
+            }
+        }
+        return m;
+    }
+
+    /** The vote's key (village), for the talk box to find it again. */
+    static String sessionKey(ServerPlayer p) {
+        Session s = sessionNear(p);
+        return s == null ? null : s.vk;
+    }
+
+    /** The box's line and replies ({id, label, tip}) for this player, or null when there's no vote on. */
+    static Object[] page(ServerLevel level, ServerPlayer p, String vk) {
+        Session s = LIVE.get(vk);
+        if (s == null || s.idx < 0 && s.pauseUntil == 0) {
+            return null;
+        }
+        List<String[]> replies = new ArrayList<>();
+        String line = s.line;
+        boolean open = s.pauseUntil == 0 && s.idx >= 0;
+        if (open) {
+            int yes = 0, no = 0;
+            for (int c : s.cast.values()) {
+                if (c > 0) {
+                    yes++;
+                } else if (c < 0) {
+                    no++;
+                }
+            }
+            line += "\n\n" + (yes == 1 ? "1 aye" : yes + " ayes") + " \u00b7 " + (no == 1 ? "1 nay" : no + " nays");
+            Integer mine = s.cast.get(p.getUUID());
+            if (!Laws.mayVote(level, s.bell, p)) {
+                String why = "Here only " + Laws.voters(level, s.bell) + " may vote";
+                replies.add(new String[] {"vote:yes", "Yes", why});
+                replies.add(new String[] {"vote:no", "No", why});
+            } else {
+                String done = mine == null ? "" : mine > 0 ? "You said aye" : mine < 0 ? "You said nay" : "You kept quiet";
+                replies.add(new String[] {"vote:yes", "Yes", done});
+                replies.add(new String[] {"vote:no", "No", done});
+                replies.add(new String[] {"vote:silent", "Stay Silent", done});
+            }
+        }
+        replies.add(new String[] {"vote:leave", "Leave", ""});
+        return new Object[] {line, replies};
+    }
+
+    /** A reply in the box: aye, nay, silent, or leave (silent for the rest of today's vote). */
+    static void choose(ServerPlayer p, String vk, String choice) {
+        Session s = LIVE.get(vk);
+        if (s == null || !(p.level() instanceof ServerLevel level)) {
+            return;
+        }
+        switch (choice) {
+            case "vote:yes", "vote:no" -> {
+                if (s.idx >= 0 && s.pauseUntil == 0 && !s.cast.containsKey(p.getUUID())) {
+                    String said = cast(p, choice.equals("vote:yes") ? 1 : -1);
+                    p.displayClientMessage(Component.literal(said).withStyle(ChatFormatting.GRAY), true);
+                }
+            }
+            case "vote:silent" -> {
+                if (s.idx >= 0 && s.pauseUntil == 0 && !s.cast.containsKey(p.getUUID())) {
+                    s.cast.put(p.getUUID(), 0);
+                }
+            }
+            default -> { // leave
+                s.left.add(p.getUUID());
+                if (s.idx >= 0 && s.pauseUntil == 0) {
+                    s.cast.putIfAbsent(p.getUUID(), 0);
+                }
+            }
+        }
+        refresh(level, s);
+    }
+
+    /** Shows the vote in the box of everyone who has it open (and opens it for whoever should have it now). */
+    private static void refresh(ServerLevel level, Session s) {
+        Mob a = anchor(level, s);
+        for (ServerPlayer p : present(level, s.bell)) {
+            if (Dialogue.atVote(p, s.vk)) {
+                Dialogue.showVote(p, a, s.vk, false);
+            }
+        }
+    }
+
+    /** An item is read: the box opens by itself for those who may vote here (and haven't left today's vote). */
+    private static void openBoxes(ServerLevel level, Session s) {
+        Mob a = anchor(level, s);
+        for (ServerPlayer p : present(level, s.bell)) {
+            if (!Laws.mayVote(level, s.bell, p)) {
+                continue;
+            }
+            if (s.left.contains(p.getUUID())) {
+                s.cast.putIfAbsent(p.getUUID(), 0);
+                continue;
+            }
+            if (a == null) {
+                p.displayClientMessage(Component.literal("Vote with \"@vote yes\" or \"@vote no\" (open chat)")
+                        .withStyle(ChatFormatting.YELLOW), true);
+            } else {
+                Dialogue.showVote(p, a, s.vk, !Dialogue.atVote(p, s.vk));
+            }
+        }
+    }
+
+    static void onRightClickBell(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) {
+        if (e.isCanceled() || !(e.getLevel() instanceof ServerLevel level) || !(e.getEntity() instanceof ServerPlayer p)
+                || e.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND || p.isSecondaryUseActive()
+                || !(level.getBlockState(e.getPos()).getBlock() instanceof net.minecraft.world.level.block.BellBlock)) {
+            return;
+        }
+        if (onBell(level, p, e.getPos())) {
+            e.setCanceled(true);
+            e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+        }
+    }
+
+    /** Right-clicking the bell while a vote is on: back to it in the box. True when it was taken. */
+    static boolean onBell(ServerLevel level, ServerPlayer p, BlockPos clicked) {
+        Session s = sessionNear(p);
+        if (s == null || s.idx < 0 && s.pauseUntil == 0 || clicked.distSqr(s.bell) > 16 * 16) {
+            return false;
+        }
+        Mob a = anchor(level, s);
+        if (a == null) {
+            return false;
+        }
+        s.left.remove(p.getUUID());
+        if (s.cast.getOrDefault(p.getUUID(), 1) == 0 && !s.cast.isEmpty()) {
+            s.cast.remove(p.getUUID()); // left this item silent: they may vote on it after all
+        }
+        Dialogue.showVote(p, a, s.vk, false);
+        return true;
     }
 
     /** A vote nobody was about for: decided where the villagers stood, without the gathering. */

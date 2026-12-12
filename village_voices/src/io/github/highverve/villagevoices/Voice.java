@@ -210,7 +210,10 @@ final class Voice {
         }
         out.add("Don't start with sounds like hmm, heh, oh or ah; just speak. Vary how you begin.");
         out.add("You may stress one word now and then with asterisks (*never*). No other asterisks.");
-        out.add("You don't have to end with a question. If the traveler says goodbye, say a short farewell and stop.");
+        out.add("Take an interest in the traveler. When they tell you something they did, where they've been or what"
+                + " they're about, answer that first, and often ask a natural follow-up about it (how it went, how it"
+                + " was received, what they saw on the way). Not every reply needs a question, and never ask about"
+                + " something you'd have no way of knowing. If the traveler says goodbye, say a short farewell and stop.");
         if (!p.child && mob instanceof Villager) {
             out.add("When you speak of neighbors, let your friendships and rivalries show.");
         }

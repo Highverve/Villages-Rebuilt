@@ -114,7 +114,7 @@ final class Trespass {
                 }
             }
             boolean trespassing = false;
-            if (owner != null && Regard.get(owner, p) < 25 && !livesThere(p, ownerBed)) {
+            if (owner != null && Regard.get(owner, p) < 25 && !livesThere(p, ownerBed) && !Rentals.guestNear(level, p, ownerBed)) {
                 if (LifeState.night(level)) {
                     trespassing = owner.distanceToSqr(p) < 16 * 16;
                 } else {

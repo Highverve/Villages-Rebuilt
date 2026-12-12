@@ -132,7 +132,7 @@ final class Houses {
         return out;
     }
 
-    private static boolean ownedByAPlayer(ServerLevel level, House h) {
+    static boolean ownedByAPlayer(ServerLevel level, House h) {
         String dim = level.dimension().location().toString();
         for (Deed d : LifeState.data.deeds) {
             if (!d.dim.equals(dim)) {

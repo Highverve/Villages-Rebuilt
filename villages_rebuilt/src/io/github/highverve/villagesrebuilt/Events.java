@@ -40,6 +40,8 @@ final class Events {
         String who = "";
         long day;
         boolean done, toldBefore, toldStart, storyTold;
+        /** Founders' Day: how many of the story's three parts the Elder has told. */
+        int storyParts;
         List<String> attended = new ArrayList<>();
         List<String> treated = new ArrayList<>();
         Map<String, Integer> presence = new HashMap<>();
@@ -131,11 +133,23 @@ final class Events {
         return e.kind.equals("funeral") || e.kind.equals("remembrance");
     }
 
+    /**
+     * The first day from {@code day} free of the calendar's own gatherings (Trial Day at the jail, Founders' and
+     * Remembrance Day at the bell): a wedding or funeral then would leave one of them empty.
+     */
+    static long freeDay(long day) {
+        while (Calendar.TRIAL.equals(Calendar.kind(day)) || Calendar.FOUNDERS.equals(Calendar.kind(day))
+                || Calendar.REMEMBRANCE.equals(Calendar.kind(day))) {
+            day++;
+        }
+        return day;
+    }
+
     static void wedding(ServerLevel level, Mob a, Mob b) {
         BlockPos bell = Crimes.bell(level, a.blockPosition(), 64);
         if (bell != null) {
             schedule(level, bell, "wedding", a.getName().getString() + " and " + b.getName().getString(),
-                    level.getDayTime() / 24000L + 1 + RNG.nextInt(2));
+                    freeDay(level.getDayTime() / 24000L + 1 + RNG.nextInt(2)));
         }
     }
 
@@ -155,7 +169,7 @@ final class Events {
         BlockPos bell = Crimes.bell(level, v.blockPosition(), 64);
         if (bell != null) {
             String name = v.getName().getString();
-            long day = level.getDayTime() / 24000L + 1;
+            long day = freeDay(level.getDayTime() / 24000L + 1);
             VEvent cur = at(level, bell);
             if (cur != null && cur.kind.equals("funeral") && cur.day == day) {
                 // died the same day or night: one funeral for them all
@@ -342,7 +356,8 @@ final class Events {
         if (e.treated == null) {
             e.treated = new ArrayList<>();
         }
-        if (!e.storyTold && tod >= START + 600) {
+        // the story in three parts, a little apart, told while someone's there to hear it
+        if (!e.storyTold && tod >= START + 600 + e.storyParts * 300L) {
             Mob elder = Elder.elder(level, bell);
             ServerPlayer listener = null;
             for (ServerPlayer p : level.getEntitiesOfClass(ServerPlayer.class, new AABB(bell).inflate(24, 10, 24))) {
@@ -351,9 +366,12 @@ final class Events {
                 }
             }
             if (elder != null && listener != null && elder.blockPosition().distSqr(bell) < 100) {
-                e.storyTold = true;
+                e.storyParts++;
+                e.storyTold = e.storyParts >= 3;
                 elder.playSound(SoundEvents.VILLAGER_AMBIENT, 1f, 0.8f);
-                VillagesRebuiltApi.fire(elder, listener, "founders_story", Calendar.founding(level, bell));
+                VillagesRebuiltApi.fire(elder, listener, e.storyParts == 1 ? "founders_story"
+                        : e.storyParts == 2 ? "founders_story_2" : "founders_story_3", Calendar.founding(level, bell));
+                LifeState.save();
                 VillagesRebuilt.LOG.info("[villages_rebuilt] Founders' Day: {} told the founding story", elder.getName().getString());
             } else if (elder == null && tod >= END - 600) {
                 e.storyTold = true; // nobody old enough around to tell it

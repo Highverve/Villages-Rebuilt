@@ -512,6 +512,9 @@ final class Repairs {
             bills(srv);
         }
         tidy(srv);
+        if (srv.getTickCount() % 200 == 60) {
+            doorCheck(srv);
+        }
         if (all().isEmpty()) {
             return;
         }
@@ -537,6 +540,39 @@ final class Repairs {
                 for (int crew = 0; crew < 3; crew++) {
                     mend(level, vk, crew, bell, now); // up to three villagers mending at once
                 }
+            }
+        }
+    }
+
+    /** The morning a village's doors were last checked (in memory: once a session is enough to start). */
+    private static final Map<String, Long> DOORS_CHECKED = new HashMap<>();
+
+    /** Each morning, the doors gone from the village's own buildings in the night go on the list. */
+    private static void doorCheck(MinecraftServer srv) {
+        for (ServerPlayer p : srv.getPlayerList().getPlayers()) {
+            ServerLevel level = p.serverLevel();
+            long tod = level.getDayTime() % 24000L, day = level.getDayTime() / 24000L;
+            if (tod < 1000 || tod > 11000) {
+                continue;
+            }
+            BlockPos bell = Crimes.bell(level, p.blockPosition(), 128);
+            if (bell == null) {
+                continue;
+            }
+            String vk = Builds.vkey(level, bell);
+            Long last = DOORS_CHECKED.get(vk);
+            if (last != null && last == day) {
+                continue;
+            }
+            DOORS_CHECKED.put(vk, day);
+            try {
+                int n = Builds.missingDoors(level, bell);
+                if (n > 0) {
+                    VillagesRebuilt.LOG.info("[villages_rebuilt] {} door blocks gone at {}: on the repair list", n,
+                            Standing.placeName(level, bell));
+                }
+            } catch (Throwable t) {
+                VillagesRebuilt.LOG.warn("[villages_rebuilt] door check failed", t);
             }
         }
     }

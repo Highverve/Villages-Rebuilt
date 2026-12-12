@@ -3,7 +3,7 @@ package io.github.highverve.villagesrebuilt.ui;
 import net.minecraft.client.Minecraft;
 
 /** Client only: opens screens the server asked for. Only touched from inside client packet handling. */
-final class ClientUi {
+public final class ClientUi {
     private ClientUi() {
     }
 
@@ -91,6 +91,18 @@ final class ClientUi {
 
     /** Action Text's say(Mob, String), looked up once; null when Action Text isn't installed. */
     private static java.lang.reflect.Method actionSay;
+    /** Action Text (if it's in, and new enough): no canned lines over whoever the talk box is open with. */
+    public static void quietTalkers() {
+        try {
+            Class.forName("io.github.highverve.actiontext.ActionTextApi")
+                    .getMethod("setQuiet", java.util.function.Predicate.class)
+                    .invoke(null, (java.util.function.Predicate<net.minecraft.world.entity.Mob>)
+                            io.github.highverve.villagesrebuilt.VillagesRebuiltApi::inTalkBox);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            // Action Text missing or older: nothing to quiet
+        }
+    }
+
     private static boolean actionLooked;
 
     /** A mob's spoken line, put in a bubble over its head by Action Text (when it's installed and switched on). */

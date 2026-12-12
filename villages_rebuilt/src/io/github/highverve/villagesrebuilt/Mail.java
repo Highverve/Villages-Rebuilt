@@ -283,6 +283,8 @@ final class Mail {
             Object[] f = Notices.lookup(n.id);
             if (f != null) {
                 Notices.drop((String) f[0], n);
+                Notices.carried((String) f[0], p, "this village's letters to their recipients", "every letter got to"
+                        + " the one it was for");
             }
             p.sendSystemMessage(Msg.of("All the letters are delivered."));
         }

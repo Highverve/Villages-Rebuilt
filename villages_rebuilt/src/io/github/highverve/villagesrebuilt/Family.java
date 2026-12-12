@@ -34,6 +34,9 @@ final class Family {
         parents.add(entry(a));
         parents.add(entry(b));
         child.getPersistentData().put(PARENTS, parents);
+        if (!child.level().isClientSide()) {
+            Regard.inherit(child, a, b);
+        }
         for (Mob parent : new Mob[] {a, b}) {
             ListTag kids = parent.getPersistentData().getList(CHILDREN, Tag.TAG_COMPOUND);
             kids.add(entry(child));

@@ -135,6 +135,7 @@ public final class VillagesRebuiltSettingsScreen extends Screen {
         t.flag("bonds", "Friends & Partners", "Villagers have friends, rivals and partners of their own.");
         t.num("bellCallRange", "Bell Calls", 0, 160, 8, blocks, "How far you hear a village's bell ring on the hour (8am-6pm) until you've opened its Ledger, to find its centre (0: never).");
         t.flag("dialogueRight", "Talk Box on Right", "When talking with a villager, the box sits to their right (otherwise their left).");
+        t.flag("talkTurnCamera", "Turn to the Speaker", "When the talk box opens by itself (a vote read out at the bell), your view turns to whoever is speaking.");
         t.num("dialogueTypeSpeed", "Answer Typing Speed", 20, 400, 10, v -> (int) v + " letters/s", "How fast an answer to a question types out in the talk box (Village Voices).");
         t.flag("socialLife", "Social Life", "Welcome backs, sheltering from rain, the midday meal, villagers trading, friends visiting your home.");
         t.flag("appearance", "Notice Looks", "Villagers notice how you look (on fire, badly hurt, fine armor) and dislike a weapon drawn while you talk.");
@@ -401,6 +402,7 @@ public final class VillagesRebuiltSettingsScreen extends Screen {
         t.num("priceMedium", "Medium House", 1, 256, 1, emeralds, "Price of a medium commissioned house.");
         t.num("priceLarge", "Large House", 1, 256, 1, emeralds, "Price of a large commissioned house.");
         t.num("emptyDays", "For Sale After", 0, 30, 1, days, "How long a house stands empty before the elder sells it.");
+        t.num("bedRentPrice", "Bed for the Night", 0, 16, 1, emeralds, "What the elder asks for a spare bed for the night (not offered where you live).");
         t.num("sellMinPercent", "Buy Back From", 0, 100, 5, intPercent, "Share of the price the elder pays back at 0 standing or below...");
         t.num("sellMaxPercent", "...Up To", 0, 100, 5, intPercent, "...rising to this...");
         t.num("sellFullStanding", "...At", 0, 100, 1, v -> (int) v + " standing", "...at this standing.");

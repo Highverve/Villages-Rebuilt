@@ -133,6 +133,24 @@ final class Regard {
         return false;
     }
 
+    /** A newborn starts out feeling about each player as its parents do on average (one who never met them counts 0). */
+    static void inherit(Mob child, Mob a, Mob b) {
+        java.util.Set<String> players = new java.util.HashSet<>(a.getPersistentData().getCompound(KEY).getAllKeys());
+        players.addAll(b.getPersistentData().getCompound(KEY).getAllKeys());
+        for (String k : players) {
+            UUID id;
+            try {
+                id = UUID.fromString(k);
+            } catch (IllegalArgumentException ex) {
+                continue;
+            }
+            int avg = Math.round((own(a, id) + own(b, id)) / 2f);
+            if (avg != 0) {
+                set(child, id, avg);
+            }
+        }
+    }
+
     static void set(Mob mob, UUID player, int value) {
         CompoundTag root = mob.getPersistentData();
         CompoundTag t = root.getCompound(KEY);

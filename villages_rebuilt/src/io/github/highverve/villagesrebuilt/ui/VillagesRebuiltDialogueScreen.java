@@ -76,6 +76,8 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
     private String fallback;
     private boolean sendHover;
     private int lastHover = -1;
+    /** The lit reply was lit by the mouse (it goes out when the mouse leaves the replies). */
+    private boolean mousePicked;
     private int sx, sy;
 
     // a counted gift ("How many?"): its reply's row, the count picked (from 1 up to max), and its - and + buttons
@@ -90,6 +92,15 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
     /** A talk message from the server: opens the screen, turns its page, or (empty) closes it. */
     static void show(Net.Talk t) {
         Minecraft mc = Minecraft.getInstance();
+        boolean vote = t.ids().stream().anyMatch(id -> id.startsWith("vote:"));
+        boolean auto = vote && t.regard() == 1;
+        if (auto && !(mc.screen instanceof VillagesRebuiltDialogueScreen) && blocked(mc)) {
+            // opened by itself at a bad moment: not now, just a word (the next item tries again)
+            mc.gui.setOverlayMessage(Component.literal("The vote has begun: right-click the bell to take part.")
+                    .withStyle(net.minecraft.ChatFormatting.YELLOW), false);
+            Net.answer(new Net.Chosen("talk", "vote:hold", "", false));
+            return;
+        }
         if (t.ends()) {
             if (mc.screen instanceof VillagesRebuiltDialogueScreen d) {
                 d.answered = true;
@@ -103,7 +114,53 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
             if (mc.screen instanceof VillagesRebuiltDialogueScreen d) {
                 d.answered = true; // the server already ended that talk for this one
             }
-            mc.setScreen(new VillagesRebuiltDialogueScreen(t));
+            VillagesRebuiltDialogueScreen d = new VillagesRebuiltDialogueScreen(t);
+            if (auto && LifeSettings.get().talkTurnCamera && mc.player != null) {
+                d.turnAt = Util.getMillis(); // the view turns to whoever is speaking
+                d.turnYaw = mc.player.getYRot();
+                d.turnPitch = mc.player.getXRot();
+            }
+            mc.setScreen(d);
+        }
+    }
+
+    /** Not a moment for the box to open by itself: another screen up, a fight just now, gliding or riding. */
+    private static boolean blocked(Minecraft mc) {
+        var pl = mc.player;
+        return mc.screen != null || pl == null || pl.isFallFlying() || pl.isPassenger() || pl.hurtTime > 0
+                || pl.getLastHurtByMob() != null && pl.tickCount - pl.getLastHurtByMobTimestamp() < 100;
+    }
+
+    /** Turning the view to the speaker (opened by itself): when it began (0 = not turning), and from where. */
+    private long turnAt;
+    private float turnYaw, turnPitch;
+    private static final long TURN = 500;
+
+    private void turn() {
+        if (turnAt == 0) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        Mob m = speaker();
+        if (mc.player == null || m == null) {
+            turnAt = 0;
+            return;
+        }
+        float k = clamp01((Util.getMillis() - turnAt) / (float) TURN);
+        k = k * k * (3 - 2 * k); // eased
+        Vec3 eye = mc.player.getEyePosition(), head = m.getEyePosition();
+        double dx = head.x - eye.x, dy = head.y - eye.y, dz = head.z - eye.z;
+        float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+        float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+        float y = turnYaw + net.minecraft.util.Mth.wrapDegrees(yaw - turnYaw) * k;
+        float x = turnPitch + (pitch - turnPitch) * k;
+        mc.player.setYRot(y);
+        mc.player.setXRot(x);
+        mc.player.yRotO = y;
+        mc.player.xRotO = x;
+        mc.player.setYHeadRot(y);
+        if (k >= 1) {
+            turnAt = 0;
         }
     }
 
@@ -113,6 +170,8 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
     }
 
     private void page(Net.Talk t) {
+        // the same replies again (a vote's count going up, a choice made): no fading in afresh
+        boolean same = talk != null && talk.entity() == t.entity() && talk.ids().equals(t.ids()) && talk.labels().equals(t.labels());
         talk = t;
         String raw = t.line();
         boolean react = raw.startsWith("^");
@@ -139,7 +198,7 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
         }
         VillagesRebuiltApi.Asker a = VillagesRebuiltApi.asker();
         Mob m = speaker();
-        words = a != null && m != null && a.available(m);
+        words = a != null && m != null && a.available(m) && !ids.contains("vote:leave"); // no typing at a vote
         if (!words && ids.contains("riddle")) { // a riddle is asked in words: only with Village Voices
             int i = ids.indexOf("riddle");
             ids.remove(i);
@@ -160,10 +219,16 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
             }
         }
         minusX = plusX = -1;
+        waiting = false;
+        if (same && glow.length == ids.size()) {
+            if (font != null) {
+                ensureEdit();
+            }
+            return;
+        }
         pageAt = Util.getMillis();
         glow = new float[ids.size()];
         selected = -1;
-        waiting = false;
         if (font != null) {
             ensureEdit();
         }
@@ -420,6 +485,7 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
         long now = Util.getMillis();
+        turn();
         float dt = Math.min(100, now - lastFrame);
         lastFrame = now;
         if (asked > 0 && fallback != null && now - asked > REACT_WAIT) {
@@ -603,6 +669,10 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
             g.renderTooltip(font, tipItem.getHoverName(), mouseX, mouseY);
         }
         lastHover = hover;
+        if (hover < 0 && mousePicked) {
+            selected = -1;
+            mousePicked = false;
+        }
     }
 
     /** The count on a counted gift's row, right-aligned: [-] 5 [+]. */
@@ -706,6 +776,10 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
     public void mouseMoved(double mx, double my) {
         if (lastHover >= 0 && lastHover < ids.size()) {
             selected = lastHover;
+            mousePicked = true;
+        } else if (mousePicked) {
+            selected = -1; // the mouse moved off: nothing lit (a reply picked with the keys stays lit)
+            mousePicked = false;
         }
         super.mouseMoved(mx, my);
     }
@@ -797,6 +871,7 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
                 }
             }
             selected = s;
+            mousePicked = false;
             return true;
         }
         if ((key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER || key == GLFW.GLFW_KEY_SPACE && !typed) && selected >= 0) {

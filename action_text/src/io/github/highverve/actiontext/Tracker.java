@@ -182,7 +182,14 @@ public final class Tracker {
     }
 
     /** @return true if a new bubble was started for an entity that had none. */
+    /** Mobs another mod wants left without canned lines for now (Villages: Rebuilt's talk box open with them). */
+    static volatile java.util.function.Predicate<Mob> quiet;
+
     private static boolean decide(Mob mob, State s, Settings cfg, int active, LocalPlayer player, Vec3 eye, Vec3 look) {
+        var q = quiet;
+        if (q != null && q.test(mob)) {
+            return false; // talking face to face: their words are in the talk box
+        }
         String event = null;
         boolean reaction = false;
 

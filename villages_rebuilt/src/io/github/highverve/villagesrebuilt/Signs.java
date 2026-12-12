@@ -407,7 +407,7 @@ final class Signs {
                     continue;
                 }
                 Matcher m = ID.matcher(pp.getElement().toString());
-                if (!m.find() || !m.group().contains("/houses/")) {
+                if (!m.find() || !BUILDING.matcher(m.group()).find()) {
                     continue;
                 }
                 BoundingBox box = piece.getBoundingBox();
@@ -439,9 +439,23 @@ final class Signs {
     }
 
     /** "minecraft:village/plains/houses/plains_small_house_1" -> "Small House". */
+    /**
+     * A village piece that's a building (not a road, a decoration or a pen): vanilla keeps them all under
+     * .../houses/, CTOV under .../house/ and .../jobsite/; other packs' homes go by Houses' own pattern.
+     */
+    static final Pattern BUILDING = Pattern.compile("/(houses?|homes?|jobsites?|jobs|workshops?)/|_house|house_"
+            + "|longhouse|cottage|cabin|\\bhut|tipi");
+
     private static String pieceName(String id) {
         String[] segs = id.substring(id.indexOf(':') + 1).split("/");
         String n = segs[segs.length - 1].replaceAll("_?\\d+$", "");
+        switch (n) { // CTOV's houses are just big_1, med_2, small_3
+            case "big", "large" -> n = "big_house";
+            case "med", "medium" -> n = "house";
+            case "small" -> n = "small_house";
+            default -> {
+            }
+        }
         for (int i = 0; i < segs.length - 1; i++) {
             if (n.startsWith(segs[i] + "_")) {
                 n = n.substring(segs[i].length() + 1);
@@ -451,7 +465,7 @@ final class Signs {
     }
 
     /** The players whose house this is (a deed, or a home they set here). */
-    private static List<String> players(ServerLevel level, BoundingBox box) {
+    static List<String> players(ServerLevel level, BoundingBox box) {
         String dim = level.dimension().location().toString();
         List<String> ids = new ArrayList<>();
         for (Houses.Deed d : LifeState.data.deeds) {

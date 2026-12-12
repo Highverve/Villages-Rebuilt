@@ -49,6 +49,8 @@ public final class VillagesRebuilt {
                     io.github.highverve.villagesrebuilt.ui.DeliveryChestScreen::register);
             modBus.addListener(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent.class,
                     e -> e.enqueueWork(io.github.highverve.villagesrebuilt.ui.Net::clientItems));
+            modBus.addListener(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent.class,
+                    e -> io.github.highverve.villagesrebuilt.ui.ClientUi.quietTalkers());
         }
         var bus = NeoForge.EVENT_BUS;
         bus.addListener(net.neoforged.neoforge.event.AddReloadListenerEvent.class, e -> {
@@ -57,6 +59,8 @@ public final class VillagesRebuilt {
         });
         bus.addListener(EventPriority.HIGH, false, net.neoforged.neoforge.event.ServerChatEvent.class, ChatAnswers::onChat);
         bus.addListener(net.neoforged.neoforge.event.RegisterCommandsEvent.class, ChatAnswers::onCommands);
+        bus.addListener(EventPriority.HIGHEST, false, PlayerInteractEvent.RightClickBlock.class, Votes::onRightClickBell);
+        bus.addListener(EventPriority.LOWEST, false, PlayerInteractEvent.RightClickBlock.class, Ledger::onClientBell);
         bus.addListener(EventPriority.HIGH, false, PlayerInteractEvent.RightClickBlock.class, Keys::onRightClickBell);
         bus.addListener(EventPriority.NORMAL, false, PlayerInteractEvent.RightClickBlock.class, Ledger::onRightClickBell);
         bus.addListener(EventPriority.NORMAL, false, LivingDropsEvent.class, Keys::onDrops);
@@ -306,6 +310,7 @@ public final class VillagesRebuilt {
             timed("Disposal.tick", () -> Disposal.tick(e.getServer()));
             timed("Calendar.tick", () -> Calendar.tick(e.getServer()));
             timed("Trespass.tick", () -> Trespass.tick(e.getServer()));
+            timed("Rentals.tick", () -> Rentals.tick(e.getServer()));
             timed("Service.tick", () -> Service.tick(e.getServer()));
             timed("Appearance.tick", () -> Appearance.tick(e.getServer()));
             timed("Social.tick", () -> Social.tick(e.getServer()));

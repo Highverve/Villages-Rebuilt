@@ -3184,7 +3184,7 @@ final class Builds {
                     continue;
                 }
                 String id = m.group(1);
-                if (!id.contains("/houses/") && !id.contains("/town_centers/") || id.contains("accessory")) {
+                if (!Signs.BUILDING.matcher(id).find() && !id.contains("town_center") || id.contains("accessory")) {
                     continue;
                 }
                 out.add(new Generated(id, piece.getBoundingBox(), condition(level, id, pp)));
@@ -3229,6 +3229,49 @@ final class Builds {
             }
         }
         return total == 0 ? -1 : (int) Math.round(100 * have / total);
+    }
+
+    /**
+     * The doors of a world village's own buildings that are gone (zombies break them down, which no event tells of):
+     * put on the repair list, as the plan has them. Not in a house a player owns, where a door may be gone on purpose.
+     * How many were found.
+     */
+    static int missingDoors(ServerLevel level, BlockPos bell) {
+        var start = Crimes.village(level, bell);
+        if (start == null) {
+            return 0;
+        }
+        int n = 0;
+        for (var piece : start.getPieces()) {
+            if (!(piece instanceof net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece pp)) {
+                continue;
+            }
+            var m = ELEMENT.matcher(pp.getElement().toString());
+            if (!m.find() || m.group(1).matches(".*(street|road|terminator|/villagers/|/animals/|deco).*")) {
+                continue;
+            }
+            var box = piece.getBoundingBox();
+            if (!level.hasChunksAt(box.minX(), box.minZ(), box.maxX(), box.maxZ()) || !Signs.players(level, box).isEmpty()) {
+                continue;
+            }
+            Tpl t = tpl(level, m.group(1));
+            if (t == null) {
+                continue;
+            }
+            for (int i = 0; i < t.pos.size(); i++) {
+                BlockState want = t.states.get(i);
+                if (!(want.getBlock() instanceof net.minecraft.world.level.block.DoorBlock)) {
+                    continue;
+                }
+                BlockPos q = net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.transform(t.pos.get(i),
+                        net.minecraft.world.level.block.Mirror.NONE, pp.getRotation(), BlockPos.ZERO).offset(pp.getPosition());
+                if (level.getBlockState(q).isAir()) {
+                    Repairs.fill(level, q, want.rotate(level, q, pp.getRotation()));
+                    n++;
+                }
+            }
+        }
+        return n;
     }
 
     /** "Intact", "Damaged", "In ruins", "Mostly gone", or "Not seen lately". */

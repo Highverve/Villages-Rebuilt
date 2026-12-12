@@ -177,6 +177,8 @@ public final class LifeSettings {
     public boolean repairs = true;
     /** The talk box sits to the right of the villager (left when off); it moves over when there's no room. */
     public boolean dialogueRight = false;
+    /** When the talk box opens by itself (a vote read out at the bell), the view turns to whoever is speaking. */
+    public boolean talkTurnCamera = true;
     /** How fast an answer types out in the talk box, in letters a second. */
     public int dialogueTypeSpeed = 90;
     /** Signs at the village's doors saying who lives and works there (see the Ledger's Signage page). */
@@ -201,6 +203,8 @@ public final class LifeSettings {
     /** The elder sells empty houses (empty at least emptyDays) and buys yours back. */
     public boolean houseMarket = true;
     public int emptyDays = 1;
+    /** A spare bed for the night from the Elder (not for residents): its price in emeralds. */
+    public int bedRentPrice = 2;
     /** Selling back: sellMinPercent of the price at 0 Standing or below, up to sellMaxPercent at sellFullStanding. */
     public int sellMinPercent = 60;
     public int sellMaxPercent = 90;

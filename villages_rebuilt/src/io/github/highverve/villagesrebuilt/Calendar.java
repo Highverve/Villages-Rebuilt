@@ -379,18 +379,28 @@ final class Calendar {
         int[] s = SOWN.computeIfAbsent(p.getUUID() + "|" + level.dimension().location() + "|" + bell.toShortString()
                 + "|" + day(level), k -> new int[] {0, 0});
         s[0]++;
-        if (s[0] % 4 != 0 || s[1] >= 3) {
+        if ((s[0] - 1) % 4 != 0 || s[1] >= 3) { // the first crop counts at once, then every fourth
             return;
         }
         s[1]++;
         Mob thanker = null;
-        for (Villager v : level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(64, 24, 64),
-                Membership.mine(level, bell, v -> v.isAlive() && v.getVillagerData().getProfession() == VillagerProfession.FARMER))) {
+        List<Villager> farmers = level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(64, 24, 64),
+                Membership.mine(level, bell, v -> v.isAlive() && v.getVillagerData().getProfession() == VillagerProfession.FARMER));
+        boolean none = farmers.isEmpty();
+        if (none) { // no farmers here: the whole village is glad of the help
+            farmers = level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(64, 24, 64),
+                    Membership.mine(level, bell, v -> v.isAlive() && !v.isBaby()));
+        }
+        for (Villager v : farmers) {
             Regard.adjust(v, p, 1);
             if (!v.isSleeping() && (thanker == null || v.distanceToSqr(p) < thanker.distanceToSqr(p))) {
                 thanker = v;
             }
         }
+        // a word each time it counts, so the help is seen
+        String who = (none ? "The folk of " : "The farmers of ") + Msg.g(Standing.placeName(level, bell));
+        Works.say(p, "[[Sowing Day]]: " + who + (s[1] == 3 ? " thank you for all your planting today." : " are glad of your help planting.")
+                + " (Regard +1" + (s[1] == 3 ? ", the most planting earns in a day)" : ")"), ChatFormatting.GREEN);
         if (s[1] == 1 && thanker != null && thanker.distanceToSqr(p) < 32 * 32) {
             VillagesRebuiltApi.fire(thanker, p, "sowing_thanks", "");
         }

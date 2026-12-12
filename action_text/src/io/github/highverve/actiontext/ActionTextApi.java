@@ -54,6 +54,11 @@ public final class ActionTextApi {
         return Tracker.tickNow();
     }
 
+    /** Mobs to leave without canned lines (idle, greetings, footsteps...) while the test holds; null for none. */
+    public static void setQuiet(java.util.function.Predicate<Mob> test) {
+        Tracker.quiet = test;
+    }
+
     /** The id Action Text uses for a mob's lines ("minecraft:villager", "guardvillagers:guard"...). */
     public static String mobId(Mob mob) {
         return Groups.id(mob);

@@ -195,8 +195,14 @@ final class Reactions {
             Map.entry("service_done", "(You're a guard. %1$s finished the community service you gave them (%2$s)."
                     + " Thank them, and say the matter is settled.)"),
             Map.entry("founders_story", "(It's Founders' Day and the village has gathered at the bell. You're the village"
-                    + " elder. Tell %1$s and everyone the story of how %2$s: a short, vivid legend in three or four"
-                    + " sentences, warm and a little proud. End by wishing everyone a happy Founders' Day.)"),
+                    + " elder, and you tell the founding story in three parts. This is the first: how %2$s, the arrival and"
+                    + " the first days, in two or three vivid sentences, to %1$s and everyone. Don't finish the story yet.)"),
+            Map.entry("founders_story_2", "(Founders' Day, at the bell. You go on with the founding story (%2$s), the second"
+                    + " part: a hard time the founders came through (a bad winter, a flood, raiders, sickness), in two or three"
+                    + " vivid sentences. Carry on from what you just told; don't finish yet.)"),
+            Map.entry("founders_story_3", "(Founders' Day, at the bell. You end the founding story (%2$s): how the founders'"
+                    + " work became the village everyone stands in today, in two or three warm, proud sentences. Then wish"
+                    + " everyone a happy Founders' Day.)"),
             Map.entry("treat", "(It's Founders' Day. You hand %1$s %2$s as a festival treat. Say something cheerful.)"),
             Map.entry("harvest_gift", "(It's Harvest Day, and you're sharing the harvest: you hand %1$s %2$s.)"),
             Map.entry("sowing_thanks", "(It's Sowing Day, and %1$s has been helping plant the village fields. Thank them.)"),
@@ -312,7 +318,9 @@ final class Reactions {
             Map.entry("arson_guard", "Arson! That's a five-emerald fine. Put it out, now!"),
             Map.entry("guard_fled", "Walking away from a hearing? That's a fine. Two emeralds!"),
             Map.entry("service_done", "Good work. We'll call that settled."),
-            Map.entry("founders_story", "Long ago, our founders came here with nothing but seeds and hope. Happy Founders' Day!"),
+            Map.entry("founders_story", "Long ago, our founders came here with nothing but seeds and hope."),
+            Map.entry("founders_story_2", "That first winter nearly finished them. They shared every crust and held on."),
+            Map.entry("founders_story_3", "And every roof you see stands on what they built. Happy Founders' Day!"),
             Map.entry("treat", "Here, have a treat! Happy Founders' Day!"),
             Map.entry("harvest_gift", "Happy Harvest Day! Take some, there's plenty."),
             Map.entry("sowing_thanks", "Thanks for helping with the planting!"),

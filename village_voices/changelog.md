@@ -4,6 +4,8 @@
 - Follow-ups in the Villages: Rebuilt talk box: what the talk box last showed them saying goes in as their own line before yours, so they answer it as something they said to you.
 - Emerald tips: they hear how many you gave, not just "an emerald".
 - The Villages: Rebuilt talk box keeps its ". . ." while any answer from the villager is still on its way.
+- Founders' Day: the founding story comes in three parts (the arrival, a hard time, the village today).
+- Villagers take more interest in what you tell them: they answer it and often ask a follow-up (how a delivery was received, what the road was like), and they know about deliveries you finished for their village.
 
 ## 1.1.0
 

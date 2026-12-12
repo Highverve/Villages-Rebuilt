@@ -130,6 +130,8 @@ final class LifeState {
         /** Each village's notices (by village key), and what players owe villages they weren't at. */
         java.util.Map<String, java.util.List<Notices.Notice>> notices = new java.util.HashMap<>();
         java.util.List<Notices.Due> noticeDues = new java.util.ArrayList<>();
+        /** Deliveries players finished lately, so the village they were for at home can ask how it went. */
+        java.util.List<Notices.Carried> carried = new java.util.ArrayList<>();
         /** The data-file ids of the traders who died. */
         java.util.List<String> formerTraderKeys = new java.util.ArrayList<>();
         java.util.List<String> formerTraders = new java.util.ArrayList<>();

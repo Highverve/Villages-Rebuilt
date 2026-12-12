@@ -9,6 +9,25 @@
 - With Village Voices, villagers know the real distance and way to their village's deliveries and warnings, so "how far is Birchworth?" gets the true answer.
 - ". . ." now stays until every answer on its way has come (a reaction to a harvest gift, then your question), not just the first.
 - The Notices page is split in two: **Important** (mail, deliveries and warnings) at the top, and **Restock** (wanted goods) below. Restock keeps up to 5; Important allows 1 under 10 villagers, 2 under 20, and 3 from 20 up. Restock no longer crowds mail and deliveries off the board.
+- Votes in the talk box: when an item is read out at the bell, the box opens by itself beside the Elder (or the proposer) with Yes, No, Stay Silent and Leave, and a running count of ayes and nays. The outcome shows in the box for a moment before the next item. Leave (or Escape) keeps you silent for the rest of the day's vote; right-click the bell to come back. The box waits if you're in another screen, in a fight, gliding or riding ("right-click the bell to take part"). Your view turns to the speaker as it opens (setting: Turn to the Speaker). `@vote` still works.
+- The Ledger's pages are in a new order: Folk, Notices, Planning; Threats, Allies, Expeditions; Politics, Storehouse, Calendar.
+- The Elder's chests, letters and messages to carry are under Affairs > Notices, not on the main page.
+- Warnings are now **Messages** on the Notices page and in the talk box. The letter's sign-off is on a page of its own, so a long message no longer cuts off the sending village's name.
+- A Delivery Chest, letter or message in hand isn't offered as a gift.
+- Important notices mix their kinds (a chest, a message, mail) rather than doubling up on one.
+- Rent a Bed from the Elder (Affairs): a spare bed for the night, in an empty house if there is one, for 2 emeralds (setting: Bed for the Night). Sparks show over it until you're in it, and you're no trespasser there until morning. Not offered where you live.
+- Weddings and funerals are never set for Trial Day, Founders' Day or Remembrance Day, so a gathering at the bell can't empty the jail's (or the other way round).
+- Right-clicking a bell no longer uses the item in your hand as well; sneak + right-click still does.
+- In the talk box, a reply lit by the mouse goes out when the mouse moves off the replies.
+- With Action Text, no idle lines or footsteps over whoever the talk box is open with.
+- Founders' Day: the Elder tells the founding story in three parts, a little apart, while you're at the bell.
+- Sowing Day: planting in the village now says so (from the first crop, then every fourth), with the regard it earns; without farmers, the whole village thanks you.
+- Door signs now go up in ChoiceTheorem's Overhauled Villages (their houses and workshops weren't recognised before), and the Planning page lists those villages' own buildings too.
+- Doors broken down in the night (zombies) are found each morning and put back by the repair crew, in any of the village's own buildings except a house a player owns.
+- The Ledger's pages: Politics and Expeditions swap places.
+- A baby villager starts out feeling about you as its parents do, on average.
+- Back from a Ledger view (following someone, a jail cell...), the Ledger opens a moment later, so Spatial GUI hangs it in front of you again rather than where the view's camera was looking.
+- A village remembers the deliveries you finished for it (a chest, a message, its letters) for 3 days, so its folk can ask how it went.
 - While a Village Voices answer is on its way, ". . ." stays under their line, even when you turn to another page, until the answer takes the line's place.
 
 ## 1.1.0
