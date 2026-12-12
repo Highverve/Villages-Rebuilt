@@ -61,6 +61,17 @@ public final class VillageVoices {
                 public boolean ask(net.minecraft.world.entity.Mob mob, String said) {
                     return Talk.ask(mob, said);
                 }
+
+                @Override
+                public boolean ask(net.minecraft.world.entity.Mob mob, String said, String heard) {
+                    Talk.heard(mob, heard);
+                    return Talk.ask(mob, said);
+                }
+
+                @Override
+                public boolean thinking(net.minecraft.world.entity.Mob mob) {
+                    return Talk.thinking(mob);
+                }
             });
         }
     }

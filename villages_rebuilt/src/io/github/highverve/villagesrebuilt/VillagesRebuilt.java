@@ -63,6 +63,7 @@ public final class VillagesRebuilt {
         bus.addListener(EventPriority.NORMAL, false,
                 net.neoforged.neoforge.event.entity.player.PlayerContainerEvent.Close.class, Heists::onClose);
         bus.addListener(EventPriority.HIGH, false, LivingIncomingDamageEvent.class, Forgive::onIncomingDamage);
+        bus.addListener(EventPriority.NORMAL, false, LivingIncomingDamageEvent.class, Livestock::onIncoming);
         bus.addListener(EventPriority.HIGH, false, PlayerInteractEvent.EntityInteract.class, Gifts::onInteract);
         bus.addListener(EventPriority.HIGH, false, PlayerInteractEvent.EntityInteract.class, Crimes::onInteract);
         bus.addListener(EventPriority.LOW, false,

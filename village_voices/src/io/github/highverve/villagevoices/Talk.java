@@ -278,6 +278,47 @@ final class Talk {
         return true;
     }
 
+    /**
+     * What the talk box showed this mob saying before the player spoke (a scripted line, say): kept as their own last
+     * line, so the model sees it as something they said to the player, not the other way round. Skipped when it's
+     * already their last line (an answer of theirs), or when they're no talker.
+     */
+    static void heard(Mob target, String heard) {
+        if (heard == null || heard.isBlank() || !target.isAlive()) {
+            return;
+        }
+        Persona p = Persona.of(target);
+        if (!p.speaks) {
+            return;
+        }
+        Memory.Data mem = Memory.get(p.uuid, p.name);
+        String h = heard.trim();
+        for (int i = mem.recent.size() - 1; i >= 0; i--) {
+            Memory.Line l = mem.recent.get(i);
+            if (l.who != null && l.who.equals(mem.name)) {
+                if (h.equals(l.text == null ? null : l.text.trim())) {
+                    return; // already theirs
+                }
+                break;
+            }
+        }
+        mem.recent.add(new Memory.Line(mem.name, h));
+        while (mem.recent.size() > Memory.RECENT_MAX) {
+            mem.recent.remove(0);
+        }
+    }
+
+    /** Mob -> answers still on their way from the model (several can queue: a reaction, then a question). */
+    private static final java.util.Map<UUID, Integer> THINKING = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Whether an answer from this mob is still on its way. */
+    static boolean thinking(Mob mob) {
+        Long at = THINKING_AT.get(mob.getUUID()); // one lost on the way stops counting after two minutes
+        return THINKING.containsKey(mob.getUUID()) && at != null && System.currentTimeMillis() - at < 120_000;
+    }
+
+    private static final java.util.Map<UUID, Long> THINKING_AT = new java.util.concurrent.ConcurrentHashMap<>();
+
     /** A mob's line: in the talk box when it's open with them (Villages: Rebuilt), otherwise over their head. */
     static void speak(Mob target, String text) {
         if (VillageVoices.VR && VillagesRebuiltApi.inTalkBox(target)) {
@@ -509,7 +550,10 @@ final class Talk {
                 mine.add(l.text);
             }
         }
+        THINKING.merge(target.getUUID(), 1, Integer::sum);
+        THINKING_AT.put(target.getUUID(), System.currentTimeMillis());
         chatFresh(msgs, know != null ? 200 : 150, mine).whenComplete((reply, err) -> mc.execute(() -> {
+            THINKING.computeIfPresent(target.getUUID(), (k, n) -> n > 1 ? n - 1 : null);
             if (!target.isAlive()) {
                 return;
             }

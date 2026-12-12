@@ -72,6 +72,23 @@ final class Livestock {
         return a.getLastHurtMob() instanceof net.minecraft.world.entity.player.Player && a.tickCount - a.getLastHurtMobTimestamp() < 600;
     }
 
+    /**
+     * For Jade: the village an animal belongs to (its own livestock, or in one of the world's own villages an unowned
+     * animal within its bounds), or null.
+     */
+    static String ownerName(ServerLevel level, LivingEntity a) {
+        String vk = a.getPersistentData().getString(TAG);
+        if (!vk.isEmpty()) {
+            BlockPos bell = Works.bellOf(level, vk);
+            return bell == null ? null : Standing.placeName(level, bell);
+        }
+        if (!covered(level, a)) {
+            return null;
+        }
+        BlockPos bell = Crimes.bell(level, a.blockPosition(), 96);
+        return bell == null ? null : Standing.placeName(level, bell);
+    }
+
     private static boolean covered(ServerLevel level, LivingEntity a) {
         if (village(a)) {
             return true;
@@ -118,6 +135,44 @@ final class Livestock {
             }
         }
     }
+
+    /**
+     * The first blow at a village's animal (each village, once a day) is held back, with a word on whose it is and
+     * the law: it does no harm and isn't an offense. Not for an animal that went for the player first (a snake that
+     * bites): that fight is theirs from the start. A sweep that hits several at once is held back for all of them.
+     */
+    static void onIncoming(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent e) {
+        LivingEntity a = e.getEntity();
+        if (!(a.level() instanceof ServerLevel level) || !(e.getSource().getEntity() instanceof ServerPlayer p)
+                || Crimes.exempt(p) || !LifeSettings.get().fines
+                || selfDefence(a, p) || !covered(level, a)) {
+            return;
+        }
+        BlockPos bell = Crimes.bell(level, a.blockPosition(), 96);
+        if (bell == null || Laws.of(level, bell).animals == 0) {
+            return;
+        }
+        String vk = Builds.vkey(level, bell);
+        net.minecraft.nbt.CompoundTag told = p.getPersistentData().getCompound(HEADS_UP);
+        long now = level.getGameTime(), at = told.getLong(vk);
+        if (told.contains(vk) && now != at && now - at < 24000 && now > at) {
+            return; // told already today: this one counts
+        }
+        e.setCanceled(true);
+        if (told.contains(vk) && now == at) {
+            return; // the same swing, sweeping another
+        }
+        told.putLong(vk, now);
+        p.getPersistentData().put(HEADS_UP, told);
+        String place = Standing.placeName(level, bell);
+        String whose = (place.equals("the village") ? "the village's " : place + "'s ")
+                + a.getType().getDescription().getString().toLowerCase(Locale.ROOT);
+        Works.say(p, "That's " + (a.hasCustomName() ? a.getName().getString() + ", " + whose : whose)
+                + ". Striking the village's animals is against the law here.", ChatFormatting.YELLOW);
+    }
+
+    /** On a player: village key -> when they were last stopped at a village animal. */
+    private static final String HEADS_UP = "villages_rebuilt:animal_heads_up";
 
     static void onHurt(LivingDamageEvent.Post e) {
         LivingEntity a = e.getEntity();

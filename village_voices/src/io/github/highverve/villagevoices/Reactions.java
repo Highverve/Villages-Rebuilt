@@ -33,7 +33,7 @@ final class Reactions {
             Map.entry("gift_hold", "(%1$s gives you a %2$s to carry. You take it and hold on to it. Thank them warmly and say how you feel about it, in your own words; never explain what it is, how it's made or what it's for.)"),
             Map.entry("gift_wear", "(%1$s gives you %2$s to wear, and you put it on. Thank them warmly and say how you feel about it, in your own words; never explain what it is, how it's made or what it's for.)"),
             Map.entry("gift_keep", "(%1$s gives you %2$s. You keep it. Thank them warmly and say how you feel about it, in your own words; never explain what it is, how it's made or what it's for.)"),
-            Map.entry("gift_tip", "(%1$s hands you an emerald, just as a gift. Thank them warmly and say how you feel about it, in your own words; never explain what it is, how it's made or what it's for.)"),
+            Map.entry("gift_tip", "(%1$s hands you %2$s, just as a gift. Thank them warmly and say how you feel about it, in your own words; never explain what it is, how it's made or what it's for.)"),
             Map.entry("gift_gross", "(%1$s tries to give you %2$s to eat. Gross! You refuse it.)"),
             Map.entry("gift_poison", "(%1$s tries to make you drink a %2$s, a harmful potion! You refuse.)"),
             Map.entry("gift_odd", "(%1$s tries to hand you a %2$s, which isn't something you drink. You refuse.)"),

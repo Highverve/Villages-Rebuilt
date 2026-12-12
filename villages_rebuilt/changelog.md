@@ -1,5 +1,16 @@
 # Villages: Rebuilt changelog
 
+## Unreleased
+- With Village Voices, a line to type on sits under the replies on every page of the talk, in place of the "Talk" reply: start typing (or click it) to say something, and their answer comes in place of their line with the replies still below. What they'd just said (a greeting, a story, a fine settled) goes with it as theirs, so you can follow it up. Number keys still pick replies until you've typed something; Escape clears the line, and a second walks off.
+- Gifting emeralds lets you pick how many first: step the count with the - and + buttons, the scroll wheel or the left and right arrows (Shift for ten at a time), starting at 1. A loan or payment owed to them is taken from it first.
+- Jade shows "Belongs to <village>" on the village's animals: livestock it bought and their young, and the animals of a world-built village within its bounds.
+- Where the Animal Abuse law stands, your first blow at one of the village's animals each day is held back: "That's Ashfell's cow. Striking the village's animals is against the law here." It does no harm and isn't an offense. An animal that went for you first (a snake that bites) gets no such pass.
+- A villager bumped out of place while you talk with them (another villager shoving past) steps back to where they stood.
+- With Village Voices, villagers know the real distance and way to their village's deliveries and warnings, so "how far is Birchworth?" gets the true answer.
+- ". . ." now stays until every answer on its way has come (a reaction to a harvest gift, then your question), not just the first.
+- The Notices page is split in two: **Important** (mail, deliveries and warnings) at the top, and **Restock** (wanted goods) below. Restock keeps up to 5; Important allows 1 under 10 villagers, 2 under 20, and 3 from 20 up. Restock no longer crowds mail and deliveries off the board.
+- While a Village Voices answer is on its way, ". . ." stays under their line, even when you turn to another page, until the answer takes the line's place.
+
 ## 1.1.0
 
 ### Highlights

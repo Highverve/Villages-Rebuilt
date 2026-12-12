@@ -150,6 +150,15 @@ final class Dialogue {
             replies.add(new String[] {"hide", "Hide & Seek", ""});
             replies.add(new String[] {"riddle", "Riddle", ""}); // asked in words: the screen drops it without Village Voices
             replies.add(new String[] {"back", "Back", ""});
+        } else if (page.equals("gift")) {
+            // emeralds: how many (the screen steps the count, from 1 up to what's in hand)
+            int have = p.getMainHandItem().is(Items.EMERALD) ? p.getMainHandItem().getCount() : 0;
+            int loan = Loans.owed(mob, p);
+            line = loan > 0 ? "(Your loan of " + loan + " is paid from these first.)" : ""; // the count says enough
+            if (have > 0) {
+                replies.add(new String[] {"giftn:" + have, "Give {}", "", icon(new ItemStack(Items.EMERALD), 1)});
+            }
+            replies.add(new String[] {"back", "Back", ""});
         } else if (child(mob)) {
             line = greeting(mob, regard);
             replies.add(new String[] {"play", "Play", ""});
@@ -448,6 +457,21 @@ final class Dialogue {
             return;
         }
         int regard = Regard.get(mob, p);
+        if (choice.startsWith("giftn:")) {
+            ItemStack held = p.getMainHandItem();
+            VillagesRebuiltApi.lastFired = null;
+            int n;
+            try {
+                n = Integer.parseInt(choice.substring(6));
+            } catch (NumberFormatException e) {
+                n = 0;
+            }
+            if (mob instanceof AbstractVillager v && held.is(Items.EMERALD) && n > 0) {
+                Gifts.giveEmeralds(v, p, held, Math.min(n, held.getCount()));
+            }
+            show(p, mob, "main", reaction(mob));
+            return;
+        }
         switch (choice) {
             case "fine" -> show(p, mob, "fine");
             case "back" -> show(p, mob, "main");
@@ -557,6 +581,10 @@ final class Dialogue {
             case "gift" -> {
                 ItemStack held = p.getMainHandItem();
                 VillagesRebuiltApi.lastFired = null;
+                if (held.is(Items.EMERALD) && held.getCount() > 1) {
+                    show(p, mob, "gift"); // how many?
+                    return;
+                }
                 if (mob instanceof AbstractVillager v && !held.isEmpty()) {
                     Gifts.handOver(v, p, held);
                 }
@@ -629,7 +657,8 @@ final class Dialogue {
             case "gift_hold" -> pick("~I'll carry it with pride.", "~Thank you! I'll keep it close.");
             case "gift_wear" -> pick("~Oh, thank you! It fits well.", "~Thank you, I'll wear it.");
             case "gift_keep" -> pick("~Thank you, I'll keep it safe.", "~How kind. Thank you.", "~For me? Thank you!");
-            case "gift_tip" -> pick("~An emerald? You're too kind.", "~Oh! Thank you.");
+            case "gift_tip" -> d.equals("an emerald") ? pick("~An emerald? You're too kind.", "~Oh! Thank you.")
+                    : pick("~" + d + "? You're too generous!", "~Oh! Thank you, truly.");
             case "gift_gross" -> pick("~Ugh. No thank you.", "~I'm not eating that.");
             case "gift_poison" -> pick("~I'm not drinking that!", "~Is that a joke? No.");
             case "gift_odd" -> "~I can't drink that.";

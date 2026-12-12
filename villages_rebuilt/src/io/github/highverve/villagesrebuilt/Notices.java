@@ -29,6 +29,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.DispenserMenu;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -53,7 +54,17 @@ final class Notices {
     private Notices() {
     }
 
-    static final int MAX = 5, MAX_DELIVERIES = 2;
+    /** Restock notices (wanted goods) at most at once. */
+    static final int MAX_RESTOCK = 5;
+
+    /** Important notices (mail, deliveries, warnings) at most at once: more as the village grows. */
+    static int maxImportant(int folk) {
+        return folk < 10 ? 1 : folk < 20 ? 2 : 3;
+    }
+
+    static boolean important(Notice n) {
+        return !n.kind.equals("wanted");
+    }
     /** Days a notice stays up untaken; a wanted notice's whole life. */
     static final int BOARD_DAYS = 3;
     static final String TAG = "villages_rebuilt:notice";
@@ -221,8 +232,8 @@ final class Notices {
         List<Want> wants = new ArrayList<>(WANTS);
         java.util.Collections.shuffle(wants, r);
         for (Want w : wants) {
-            if (list.size() >= MAX - 1) {
-                break; // room left for a delivery
+            if (list.stream().filter(n -> !important(n)).count() >= MAX_RESTOCK) {
+                break;
             }
             boolean needed = w.profs().length == 0 || java.util.Arrays.stream(w.profs()).anyMatch(profs::contains);
             if (w.item().equals("minecraft:white_wool") && profs.contains(VillagerProfession.SHEPHERD)) {
@@ -248,45 +259,52 @@ final class Notices {
             list.add(n);
             purse -= n.pay;
         }
-        // mail: letters for folk here (one bag at a time)
-        if (list.size() < MAX && list.stream().noneMatch(n -> n.kind.equals("mail")) && r.nextInt(3) == 0) {
-            Notice n = Mail.post(level, main, folk, r, day);
-            if (n != null && n.pay <= purse) {
-                list.add(n);
-                purse -= n.pay;
+        // important: mail, deliveries and warnings, as many as the village's size allows
+        int room = maxImportant(folk.size()) - (int) list.stream().filter(Notices::important).count();
+        for (int slot = 0; slot < room; slot++) {
+            if (list.stream().noneMatch(n -> n.kind.equals("mail")) && r.nextInt(3) == 0) {
+                // mail: letters for folk here (one bag at a time)
+                Notice n = Mail.post(level, main, folk, r, day);
+                if (n != null && n.pay <= purse) {
+                    list.add(n);
+                    purse -= n.pay;
+                    continue;
+                }
             }
-        }
-        // deliveries and warnings: to a named neighbour
-        long deliveries = list.stream().filter(n -> n.kind.equals("delivery") || n.kind.equals("warning")).count();
-        if (list.size() < MAX && deliveries < MAX_DELIVERIES && r.nextInt(3) != 0) {
+            if (r.nextInt(3) == 0) {
+                continue;
+            }
+            // a delivery or warning: to a named neighbour
             ChunkPos self = Neighbours.startAt(level, main);
             List<Neighbours.Near> near = new ArrayList<>(Neighbours.nearest(level, main, self, 3));
             near.removeIf(nb -> nb.dist() > 2000 || list.stream().anyMatch(n -> n.targetStart == nb.start().toLong()));
-            if (!near.isEmpty()) {
-                Neighbours.Near to = near.get(r.nextInt(near.size()));
-                Notice n = new Notice();
-                n.id = Long.toString(r.nextLong() & 0xffffffffffL, 36);
-                n.kind = "delivery";
-                n.targetStart = to.start().toLong();
-                n.targetName = to.name();
-                n.dist = to.dist();
-                n.dir = to.dir();
-                n.days = (int) Math.min(5, 2 + to.dist() / 600);
-                n.pay = (int) Math.min(20, 6 + to.dist() / 120);
-                n.regard = 2;
-                n.posted = day;
-                n.until = day + BOARD_DAYS - 1;
-                n.home = main.asLong();
-                if (r.nextInt(10) < 4) { // a warning instead: a sealed letter, lighter work and lighter pay
-                    n.kind = "warning";
-                    n.warning = Warnings.pick(r);
-                    n.days = (int) Math.min(4, 2 + to.dist() / 800);
-                    n.pay = Math.max(3, n.pay / 2);
-                    n.regard = 1;
-                }
-                if (n.pay <= purse) {
-                    list.add(n);
-                }
+            if (near.isEmpty()) {
+                continue;
+            }
+            Neighbours.Near to = near.get(r.nextInt(near.size()));
+            Notice n = new Notice();
+            n.id = Long.toString(r.nextLong() & 0xffffffffffL, 36);
+            n.kind = "delivery";
+            n.targetStart = to.start().toLong();
+            n.targetName = to.name();
+            n.dist = to.dist();
+            n.dir = to.dir();
+            n.days = (int) Math.min(5, 2 + to.dist() / 600);
+            n.pay = (int) Math.min(20, 6 + to.dist() / 120);
+            n.regard = 2;
+            n.posted = day;
+            n.until = day + BOARD_DAYS - 1;
+            n.home = main.asLong();
+            if (r.nextInt(10) < 4) { // a warning instead: a sealed letter, lighter work and lighter pay
+                n.kind = "warning";
+                n.warning = Warnings.pick(r);
+                n.days = (int) Math.min(4, 2 + to.dist() / 800);
+                n.pay = Math.max(3, n.pay / 2);
+                n.regard = 1;
+            }
+            if (n.pay <= purse) {
+                list.add(n);
+                purse -= n.pay;
             }
         }
         LifeState.save();
@@ -298,7 +316,17 @@ final class Notices {
         List<Net.Row> out = new ArrayList<>();
         long day = today(level);
         String me = p.getUUID().toString();
-        for (Notice n : of(level, main)) {
+        List<Notice> sorted = new ArrayList<>(of(level, main));
+        sorted.sort(java.util.Comparator.comparing(n -> important(n) ? 0 : 1)); // important first, restock under
+        boolean importantShown = false, restockShown = false;
+        for (Notice n : sorted) {
+            if (important(n) && !importantShown) {
+                importantShown = true;
+                out.add(new Net.Row(Net.DIVIDER, "Important"));
+            } else if (!important(n) && !restockShown) {
+                restockShown = true;
+                out.add(new Net.Row(Net.DIVIDER, "Restock"));
+            }
             String pay = n.pay + (n.pay == 1 ? " emerald" : " emeralds");
             if (n.kind.equals("wanted")) {
                 long left = n.until - day;
@@ -573,6 +601,40 @@ final class Notices {
     }
 
     /** "~1310 blocks north (bearing 352°)". */
+    /**
+     * For Village Voices: this village's deliveries and warnings to neighbours, with the real distance and way, so a
+     * villager asked "how far is it?" doesn't make one up.
+     */
+    static String status(Mob mob, Player p) {
+        if (!(mob.level() instanceof ServerLevel level) || !(mob instanceof AbstractVillager)) {
+            return "";
+        }
+        BlockPos bell = Crimes.bell(level, mob.blockPosition(), 96);
+        if (bell == null) {
+            return "";
+        }
+        String me = p.getUUID().toString(), you = p.getName().getString();
+        long day = today(level);
+        List<String> out = new ArrayList<>();
+        for (Notice n : of(level, bell)) {
+            if (!n.kind.equals("delivery") && !n.kind.equals("warning") || n.targetName.isEmpty()) {
+                continue;
+            }
+            String what = n.kind.equals("warning") ? "a warning to " + n.targetName : "a chest of supplies to " + n.targetName;
+            String where = n.targetName + " is " + n.dist + " blocks " + n.dir + " of this village (exactly that; never"
+                    + " guess another number)";
+            if (n.taken >= 0 && n.taker.equals(me)) {
+                long left = n.until - day;
+                out.add(you + " is carrying this village's " + (n.kind.equals("warning") ? "warning" : "delivery") + ": "
+                        + what + ". " + where + ", and " + (left <= 0 ? "today is the last day" : left == 1 ? "there's 1 day left"
+                        : "there are " + left + " days left") + " to get it there.");
+            } else if (n.taken < 0) {
+                out.add("The village's Notices board asks someone to carry " + what + ". " + where + ".");
+            }
+        }
+        return String.join(" ", out);
+    }
+
     static String way(Notice n) {
         return "~" + n.dist + " blocks " + n.dir + " (bearing " + bearing(n) + "°)";
     }

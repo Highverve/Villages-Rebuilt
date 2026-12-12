@@ -28,6 +28,8 @@ final class Holds {
     }
 
     private static final Map<UUID, Hold> HOLDS = new ConcurrentHashMap<>();
+    /** Where each held mob stood when the hold began: bumped off it (another villager shoving by), they step back. */
+    private static final Map<UUID, net.minecraft.world.phys.Vec3> SPOT = new ConcurrentHashMap<>();
 
     private Holds() {
     }
@@ -40,6 +42,7 @@ final class Holds {
 
     static void release(MinecraftServer srv, UUID mob) {
         HOLDS.remove(mob);
+        SPOT.remove(mob);
         if (LifeState.find(srv, mob) instanceof Mob m) {
             unfreeze(m);
         }
@@ -62,6 +65,7 @@ final class Holds {
                 if (me instanceof Mob mob) {
                     unfreeze(mob);
                 }
+                SPOT.remove(en.getKey());
                 it.remove();
                 continue;
             }
@@ -82,10 +86,29 @@ final class Holds {
                 v.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new EntityTracker(target, true));
             }
             mob.setYBodyRot(mob.getYHeadRot());
+            stepBack(mob);
         }
     }
 
+    /** Back toward where they stood, a little each tick, after a bump; knocked well away, they stand where they are. */
+    private static void stepBack(Mob mob) {
+        var pos = mob.position();
+        var spot = SPOT.computeIfAbsent(mob.getUUID(), k -> pos);
+        double dx = spot.x - pos.x, dz = spot.z - pos.z, d = Math.sqrt(dx * dx + dz * dz);
+        if (d > 3 || Math.abs(spot.y - pos.y) > 1.2) {
+            SPOT.put(mob.getUUID(), pos);
+            return;
+        }
+        if (d < 0.25 || !mob.onGround()) {
+            return;
+        }
+        double v = Math.min(0.1, d * 0.2);
+        var dm = mob.getDeltaMovement();
+        mob.setDeltaMovement(dx / d * v, dm.y, dz / d * v);
+    }
+
     static void clear() {
+        SPOT.clear();
         HOLDS.clear();
     }
 

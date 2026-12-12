@@ -27,8 +27,11 @@ import org.lwjgl.glfw.GLFW;
  * fades in, then the line, then each reply in turn; the reply under the mouse (or picked with the arrow keys) lights
  * up and grows a little. Number keys pick a reply; Escape walks off. The world goes on behind it (no pause, no blur).
  * <p>
- * With Village Voices, "Talk" turns the box into a question box: type (it wraps), Enter or the
- * arrow sends, ". . ." while they think, then their answer types out and the box grows to fit it. Escape goes back.
+ * With Village Voices, a line to type on sits under the replies on every page: a thin rule until you start (the first
+ * letter typed, a click, or Enter with nothing picked), then a panel that grows as you type. Enter or the arrow sends;
+ * ". . ." while they think, then their answer types out in place of their line, the replies still there below it. The
+ * line they last said goes with the question, as theirs, so a follow-up to a scripted line makes sense. Escape clears
+ * and leaves the line; a second Escape walks off.
  * <p>
  * Named for Spatial GUI's screen list ("VillagesRebuiltDialogue"). Under Spatial GUI the box keeps the place it opened
  * at, since the whole screen then hangs in the world and moving the view moves it already.
@@ -42,13 +45,12 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
     private static final long BOX_FADE = 220, TEXT_DELAY = 120, TEXT_FADE = 220, REPLY_DELAY = 300, REPLY_STEP = 150,
             REPLY_FADE = 200, HOVER = 110, ANSWER_WAIT = 120_000,
             REACT_WAIT = 25_000;
-    private static final String ASK = "ask";
 
     /** The world's projection this frame (set while the level renders), for finding the speaker on screen. */
     private static Matrix4f projection;
 
     private Net.Talk talk;
-    /** This page's replies: the server's, plus "Talk" when Village Voices can answer. */
+    /** This page's replies, as the server sent them (less the riddle without Village Voices). */
     private final List<String> ids = new ArrayList<>(), labels = new ArrayList<>(), tips = new ArrayList<>();
     /** Each reply's item icon (drawn where its label has "{}"), or EMPTY. */
     private final List<net.minecraft.world.item.ItemStack> icons = new ArrayList<>();
@@ -64,8 +66,8 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
     /** Under Spatial GUI: the speaker's place on screen when it opened, kept. */
     private float[] fixed;
 
-    // the question box
-    private boolean asking;
+    // the line to type on (with Village Voices): words = they can be asked things now
+    private boolean words;
     private AskBox edit;
     /** Their answer (typing out from answerAt), or null; asked = when the question went, 0 = not waiting. */
     private String answer;
@@ -75,6 +77,10 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
     private boolean sendHover;
     private int lastHover = -1;
     private int sx, sy;
+
+    // a counted gift ("How many?"): its reply's row, the count picked (from 1 up to max), and its - and + buttons
+    private int amountRow = -1, amount = 1, amountMax = 1;
+    private int minusX = -1, plusX = -1, stepY;
 
     private VillagesRebuiltDialogueScreen(Net.Talk t) {
         super(Component.literal(t.name()));
@@ -112,7 +118,9 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
         boolean react = raw.startsWith("^");
         line = voiced(speaker(), react ? raw.substring(1) : raw);
         answer = null;
-        asked = 0;
+        if (asked == 0 || fallback != null) {
+            asked = 0; // a question still out keeps its ". . ." under the new page's line, until the answer comes
+        }
         fallback = null;
         VillagesRebuiltApi.Asker va = VillagesRebuiltApi.asker();
         if (react && va != null && speaker() != null && va.available(speaker())) {
@@ -131,7 +139,7 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
         }
         VillagesRebuiltApi.Asker a = VillagesRebuiltApi.asker();
         Mob m = speaker();
-        boolean words = a != null && m != null && a.available(m);
+        words = a != null && m != null && a.available(m);
         if (!words && ids.contains("riddle")) { // a riddle is asked in words: only with Village Voices
             int i = ids.indexOf("riddle");
             ids.remove(i);
@@ -139,21 +147,25 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
             tips.remove(i);
             icons.remove(i);
         }
-        if (words && !ids.contains("back") && ids.contains("bye")) {
-            int at = ids.contains("play") ? ids.indexOf("play") : ids.contains("trade") ? ids.indexOf("trade") : ids.indexOf("bye");
-            ids.add(at, ASK);
-            labels.add(at, "Talk");
-            tips.add(at, "");
-            icons.add(at, net.minecraft.world.item.ItemStack.EMPTY);
+        amountRow = -1;
+        for (int i = 0; i < ids.size(); i++) {
+            if (ids.get(i).startsWith("giftn:")) {
+                amountRow = i;
+                try {
+                    amountMax = Math.max(1, Integer.parseInt(ids.get(i).substring(6)));
+                } catch (NumberFormatException e) {
+                    amountMax = 1;
+                }
+                amount = 1;
+            }
         }
+        minusX = plusX = -1;
         pageAt = Util.getMillis();
         glow = new float[ids.size()];
         selected = -1;
         waiting = false;
-        asking = false;
-        if (edit != null) {
-            removeWidget(edit);
-            edit = null;
+        if (font != null) {
+            ensureEdit();
         }
     }
 
@@ -195,8 +207,15 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
     @Override
     protected void init() {
         VillagesRebuiltApi.talkBox(talk.entity(), this::onAnswer);
-        if (asking) {
-            openEdit(edit == null ? "" : edit.getValue());
+        boolean had = edit != null && getFocused() == edit;
+        String text = edit == null ? "" : edit.getValue();
+        edit = null; // init() clears the widgets: a fresh one, keeping what was typed
+        ensureEdit();
+        if (edit != null) {
+            edit.setValue(text);
+            if (had) {
+                setFocused(edit);
+            }
         }
     }
 
@@ -241,33 +260,47 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
         }
     }
 
-    // ---------------------------------------------------------------- the question box
+    // ---------------------------------------------------------------- the line to type on
 
-    private void openEdit(String text) {
-        if (edit != null) {
+    /** The typing line when they can be asked things, gone when they can't. */
+    private void ensureEdit() {
+        if (words && edit == null) {
+            edit = new AskBox(font, W - PAD * 2 - SEND - 4, Component.empty());
+            edit.setCharacterLimit(240);
+            addWidget(edit);
+        } else if (!words && edit != null) {
             removeWidget(edit);
+            if (getFocused() == edit) {
+                setFocused(null);
+            }
+            edit = null;
         }
-        edit = new AskBox(font, W - PAD * 2 - SEND - 4, Component.literal("Ask " + firstName() + "..."));
-        edit.setCharacterLimit(240);
-        edit.setValue(text);
-        addWidget(edit);
-        setFocused(edit);
     }
 
-    private String firstName() {
-        String n = talk.name();
-        int sp = n.indexOf(' ');
-        return sp > 0 ? n.substring(0, sp) : n;
+    private boolean typing() {
+        return edit != null && getFocused() == edit;
+    }
+
+    /** Is the typing line open as a panel (being typed in, or holding words), rather than a thin rule? */
+    private boolean editOpen() {
+        return edit != null && (typing() || !edit.getValue().isEmpty());
+    }
+
+    /** What they said last, as it reads (no markup), to go with the question as theirs. */
+    private String heard() {
+        String h = line == null ? "" : line.replace("**", "").replace("[[", "").replace("]]", "").replaceAll("~~", "").trim();
+        return h.startsWith("(") ? "" : h;
+    }
+
+    /** Is an answer from them still on its way, past the one just shown (Village Voices keeps count)? */
+    private boolean thinking() {
+        VillagesRebuiltApi.Asker a = VillagesRebuiltApi.asker();
+        Mob m = speaker();
+        return words && a != null && m != null && a.thinking(m);
     }
 
     private static String pick(String... s) {
         return s[(int) (Math.random() * s.length)];
-    }
-
-    private void startAsking() {
-        asking = true;
-        pageAt = Util.getMillis();
-        openEdit("");
     }
 
     private void send() {
@@ -277,10 +310,11 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
         if (said.isEmpty() || m == null || a == null || asked > 0) {
             return;
         }
+        String h = heard();
         edit.setValue("");
         answer = null;
         asked = Util.getMillis();
-        if (!a.ask(m, said)) {
+        if (!a.ask(m, said, h)) {
             asked = 0;
             answered = true; // taken another way (a fine settled): the talk ends without a goodbye
             Net.answer(new Net.Chosen("talk", "quiet", "", false));
@@ -397,13 +431,25 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
         // what's said: the line, or in the question box their answer typing out, or ". . ." while they think
         List<String> said;
         int shown = Integer.MAX_VALUE;
-        if (asked > 0 && (asking || fallback != null)) {
-            said = List.of(". . .".substring(0, 1 + 2 * (int) (now / 350 % 3)));
+        String dots = ". . .".substring(0, 1 + 2 * (int) (now / 350 % 3));
+        boolean more = asked == 0 && thinking();
+        if (asked > 0 && fallback != null) {
+            said = List.of(dots); // a reaction on its way: the line it stands in for waits
+        } else if (asked > 0) {
+            said = line.isEmpty() ? new ArrayList<>() : new ArrayList<>(wrap(line)); // a question out: their line stays, ". . ." under it
+            said.add(dots);
         } else if (answer != null) {
-            said = wrap(answer);
+            said = new ArrayList<>(wrap(answer));
             shown = typed();
+            if (more && shown >= answer.length()) {
+                said.add(dots); // another answer still to come (a reaction, then a question)
+                shown = Integer.MAX_VALUE;
+            }
         } else {
-            said = wrap(line);
+            said = line.isEmpty() ? new ArrayList<>() : new ArrayList<>(wrap(line)); // no line: replies only
+            if (more) {
+                said.add(dots);
+            }
         }
         // lines typed out so far (the box grows as they come)
         int lines = said.size();
@@ -419,7 +465,7 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
             }
         }
         int n = ids.size();
-        int body = asking ? editHeight() + 4 + 9 : n * ROW;
+        int body = n * ROW + (edit != null ? 4 + rowHeight() : 0);
         float h = PAD + 10 + lines * 10 + 6 + body + PAD - 2;
         bh = Float.isNaN(bh) ? h : bh + (h - bh) * clamp01(dt / 80f);
         int hh = Math.round(bh);
@@ -464,15 +510,12 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
         g.fill(x, y + 2, x + 1, y + 3, edge);
         g.fill(x + W - 1, y + 2, x + W, y + 3, edge);
 
-        float words = clamp01((now - pageAt - TEXT_DELAY) / (float) TEXT_FADE);
-        if (asking) {
-            words = 1f;
-        }
+        float wordsIn = clamp01((now - pageAt - TEXT_DELAY) / (float) TEXT_FADE);
         int ty0 = y + PAD;
-        if (words > 0.02f) {
-            int al = Math.max(4, (int) (words * 255)) << 24;
+        if (wordsIn > 0.02f) {
+            int al = Math.max(4, (int) (wordsIn * 255)) << 24;
             g.drawString(font, talk.name(), x + PAD, ty0, al | 0xE0B050, false);
-            if (!asking && ids.contains("bye")) { // the main page: how they regard you, top right
+            if (ids.contains("bye")) { // the main page: how they regard you, top right
                 int r = talk.regard();
                 String rs = r > 0 ? "+" + r : Integer.toString(r);
                 int rc = r > 0 ? 0x6FD46F : r < 0 ? 0xE06060 : 0x9A9A9A;
@@ -488,16 +531,10 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
                 if (y + hh - PAD < ty0 + 10 + i * 10 + 8) {
                     break; // the box is still growing to fit
                 }
-                g.drawString(font, s, x + PAD, ty0 + 10 + i * 10, al | (asked > 0 ? 0xB0B0B0 : 0xF0F0F0), false);
+                g.drawString(font, s, x + PAD, ty0 + 10 + i * 10, al | ((asked > 0 || more) && i == said.size() - 1 ? 0xB0B0B0 : 0xF0F0F0), false);
             }
         }
         int ry = y + hh - PAD + 2 - body;
-
-        if (asking) {
-            renderAsk(g, x, ry, mouseX, mouseY, partial);
-            lastHover = -1;
-            return;
-        }
 
         // which reply is under the mouse
         int hover = -1;
@@ -550,9 +587,15 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
                 g.drawString(font, font.plainSubstrByWidth(parts[1], Math.max(0, room - after)), after, -4, col, false);
             }
             g.pose().popPose();
+            if (i == amountRow) {
+                renderAmount(g, x, top, in, mouseX, mouseY);
+            }
             if (i == hover && !can) {
                 tip = tips.get(i);
             }
+        }
+        if (edit != null) {
+            renderAsk(g, x, ry + n * ROW + 4, mouseX, mouseY, partial);
         }
         if (tip != null) {
             g.renderTooltip(font, Component.literal(tip), mouseX, mouseY);
@@ -562,17 +605,54 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
         lastHover = hover;
     }
 
-    /** The question box: where to type, the send arrow, and a hint under them. */
+    /** The count on a counted gift's row, right-aligned: [-] 5 [+]. */
+    private void renderAmount(GuiGraphics g, int x, int top, float in, int mouseX, int mouseY) {
+        int al = Math.max(4, (int) (in * 255)) << 24;
+        plusX = x + W - PAD - 10;
+        minusX = plusX - 32;
+        stepY = top + 2;
+        for (int b = 0; b < 2; b++) {
+            int bx0 = b == 0 ? minusX : plusX;
+            boolean can = b == 0 ? amount > 1 : amount < amountMax;
+            boolean over = overStep(bx0, mouseX, mouseY);
+            rounded(g, bx0, stepY, bx0 + 10, stepY + 10, 1, (int) (in * (over && can ? 0x70 : 0x30)) << 24 | 0xE0C080);
+            int col = al | (can ? (over ? 0xFFE27A : 0xE0B050) : 0x6A6A6A);
+            g.fill(bx0 + 2, stepY + 4, bx0 + 8, stepY + 6, col); // the bar of - and +
+            if (b == 1) {
+                g.fill(bx0 + 4, stepY + 2, bx0 + 6, stepY + 8, col);
+            }
+        }
+        String num = Integer.toString(amount);
+        g.drawString(font, num, (minusX + 10 + plusX) / 2 - font.width(num) / 2 + 1, stepY + 1, al | 0xF0F0F0, false);
+    }
+
+    private boolean overStep(int bx0, double mx, double my) {
+        return bx0 >= 0 && mx >= bx0 - 1 && mx < bx0 + 11 && my >= stepY - 1 && my < stepY + 11;
+    }
+
+    /** Steps the count by one (by ten with Shift), within 1 to what's in hand. */
+    private void step(int dir) {
+        int by = hasShiftDown() ? 10 : 1;
+        amount = Math.max(1, Math.min(amountMax, amount + dir * by));
+    }
+
+    /** The typing line: a thin rule until it's in use, then the panel; and the send arrow beside it. */
     private void renderAsk(GuiGraphics g, int x, int top, int mouseX, int mouseY, float partial) {
-        float in = clamp01((Util.getMillis() - pageAt) / 200f);
+        float in = clamp01((Util.getMillis() - pageAt - REPLY_DELAY - ids.size() * REPLY_STEP) / (float) REPLY_FADE);
         if (edit == null) {
             return;
         }
-        int eh = editHeight();
+        int eh = rowHeight();
         edit.setX(x + PAD);
         edit.setY(top);
         edit.setHeight(eh);
-        edit.render(g, mouseX, mouseY, partial);
+        if (editOpen()) {
+            edit.render(g, mouseX, mouseY, partial);
+        } else {
+            int mid = top + eh / 2;
+            boolean over = edit.isMouseOver(mouseX, mouseY);
+            g.fill(x + PAD, mid, x + W - PAD - SEND - 4, mid + 1, (int) (in * (over ? 0x90 : 0x50)) << 24 | 0xC8A060);
+        }
         // the send arrow, beside the box, level with its last line
         sx = x + W - PAD - SEND;
         sy = top + eh - SEND - Math.min(2, (eh - SEND) / 2);
@@ -585,14 +665,14 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
             int w = 4 - Math.abs(3 - i);
             g.fill(sx + 5, sy + 4 + i, sx + 5 + w, sy + 5 + i, col);
         }
-        g.pose().pushPose();
-        g.pose().translate(x + PAD, top + eh + 4, 0);
-        g.pose().scale(0.75f, 0.75f, 1f);
-        g.drawString(font, "Esc: Back  •  Enter: Send", 0, 0, al | 0x8A8A8A, false);
-        g.pose().popPose();
     }
 
-    /** The question box's height: as many lines as are typed (up to EDIT_LINES, then it scrolls). */
+    /** The typing line's height: the send arrow's while it's a rule, else as many lines as are typed (up to EDIT_LINES). */
+    private int rowHeight() {
+        return editOpen() ? editHeight() : SEND;
+    }
+
+    /** The panel's height: as many lines as are typed (up to EDIT_LINES, then it scrolls). */
     private int editHeight() {
         int lines = edit == null ? 1 : Math.max(1, Math.min(EDIT_LINES, edit.getInnerHeight() / font.lineHeight));
         return lines * font.lineHeight + 8;
@@ -601,7 +681,7 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
     /** The text box, restyled: a rounded charcoal panel with no border, letter count or scrollbar. */
     private static final class AskBox extends MultiLineEditBox {
         AskBox(net.minecraft.client.gui.Font font, int w, Component placeholder) {
-            super(font, 0, 0, w, font.lineHeight + 8, placeholder, Component.literal("Your question"));
+            super(font, 0, 0, w, font.lineHeight + 8, placeholder, Component.literal("Say something"));
         }
 
         @Override
@@ -624,7 +704,7 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
 
     @Override
     public void mouseMoved(double mx, double my) {
-        if (!asking && lastHover >= 0 && lastHover < ids.size()) {
+        if (lastHover >= 0 && lastHover < ids.size()) {
             selected = lastHover;
         }
         super.mouseMoved(mx, my);
@@ -632,12 +712,23 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
-        if (asking) {
-            if (button == 0 && sendHover) {
-                send();
-                return true;
+        if (amountRow >= 0 && button == 0 && (overStep(minusX, mx, my) || overStep(plusX, mx, my))) {
+            step(overStep(plusX, mx, my) ? 1 : -1);
+            if (typing()) {
+                setFocused(null);
             }
+            return true;
+        }
+        if (edit != null && button == 0 && sendHover) {
+            send();
+            return true;
+        }
+        if (edit != null && edit.isMouseOver(mx, my)) {
+            setFocused(edit);
             return super.mouseClicked(mx, my, button);
+        }
+        if (typing()) {
+            setFocused(null); // clicking away leaves the line (what's typed stays)
         }
         if (button == 0 && lastHover >= 0 && lastHover < ids.size()) {
             pick(lastHover);
@@ -646,14 +737,30 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
         return super.mouseClicked(mx, my, button);
     }
 
+    /** The wheel steps a counted gift's number (unless the line is being typed in). */
+    @Override
+    public boolean mouseScrolled(double mx, double my, double sxd, double syd) {
+        if (amountRow >= 0 && !typing() && syd != 0) {
+            step(syd > 0 ? 1 : -1);
+            return true;
+        }
+        return super.mouseScrolled(mx, my, sxd, syd);
+    }
+
+    /** With the typing line: the first letter typed starts it (numbers pick replies until there's something typed). */
+    @Override
+    public boolean charTyped(char c, int mods) {
+        if (edit != null && !typing() && (!edit.getValue().isEmpty() || !(Character.isDigit(c) || Character.isWhitespace(c)))) {
+            setFocused(edit);
+        }
+        return super.charTyped(c, mods);
+    }
+
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
-        if (asking) {
+        if (typing()) {
             if (key == GLFW.GLFW_KEY_ESCAPE) {
-                asking = false; // back to the replies
-                pageAt = Util.getMillis() - REPLY_DELAY;
-                removeWidget(edit);
-                edit = null;
+                edit.setValue(""); // clears and leaves the line; a second Escape walks off
                 setFocused(null);
                 return true;
             }
@@ -664,15 +771,23 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
             return super.keyPressed(key, scan, mods);
         }
         int n = ids.size();
-        if (key >= GLFW.GLFW_KEY_1 && key <= GLFW.GLFW_KEY_9 && key - GLFW.GLFW_KEY_1 < n) {
+        boolean typed = edit != null && !edit.getValue().isEmpty();
+        if (amountRow >= 0 && (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT)) {
+            step(key == GLFW.GLFW_KEY_RIGHT ? 1 : -1);
+            return true;
+        }
+        if (typed) {
+            // words already on the line: keys go there (charTyped focuses it)
+        } else if (key >= GLFW.GLFW_KEY_1 && key <= GLFW.GLFW_KEY_9 && key - GLFW.GLFW_KEY_1 < n) {
             pick(key - GLFW.GLFW_KEY_1);
             return true;
         }
-        if (key >= GLFW.GLFW_KEY_KP_1 && key <= GLFW.GLFW_KEY_KP_9 && key - GLFW.GLFW_KEY_KP_1 < n) {
+        else if (key >= GLFW.GLFW_KEY_KP_1 && key <= GLFW.GLFW_KEY_KP_9 && key - GLFW.GLFW_KEY_KP_1 < n) {
             pick(key - GLFW.GLFW_KEY_KP_1);
             return true;
         }
-        if ((key == GLFW.GLFW_KEY_DOWN || key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_S || key == GLFW.GLFW_KEY_W) && n > 0) {
+        if ((key == GLFW.GLFW_KEY_DOWN || key == GLFW.GLFW_KEY_UP
+                || edit == null && (key == GLFW.GLFW_KEY_S || key == GLFW.GLFW_KEY_W)) && n > 0) { // W/S type, with the line
             int step = key == GLFW.GLFW_KEY_DOWN || key == GLFW.GLFW_KEY_S ? 1 : -1;
             int s = selected;
             for (int tries = 0; tries < n; tries++) {
@@ -684,8 +799,12 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
             selected = s;
             return true;
         }
-        if ((key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER || key == GLFW.GLFW_KEY_SPACE) && selected >= 0) {
+        if ((key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER || key == GLFW.GLFW_KEY_SPACE && !typed) && selected >= 0) {
             pick(selected);
+            return true;
+        }
+        if ((key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) && edit != null) {
+            setFocused(edit); // nothing picked: Enter starts the line
             return true;
         }
         return super.keyPressed(key, scan, mods); // Escape: walk off
@@ -695,19 +814,16 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
         if (waiting || i < 0 || i >= ids.size() || !tips.get(i).isEmpty() || Util.getMillis() - pageAt < REPLY_DELAY) {
             return;
         }
-        if (ids.get(i).equals(ASK)) {
-            startAsking();
-            return;
-        }
-        if (ids.get(i).equals("riddle")) {
-            startAsking(); // straight to the question box, the riddle asked for: then answer it there
+        if (ids.get(i).equals("riddle") && edit != null) {
+            setFocused(edit); // asked for on the line, then answered there
             edit.setValue(pick("Tell me a riddle!", "Do you know any riddles?", "Can you give me a riddle?"));
             send();
             return;
         }
         waiting = true;
         selected = i;
-        Net.answer(new Net.Chosen("talk", ids.get(i), "", false));
+        String id = ids.get(i).startsWith("giftn:") ? "giftn:" + amount : ids.get(i);
+        Net.answer(new Net.Chosen("talk", id, "", false));
     }
 
     @Override

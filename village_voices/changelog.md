@@ -1,5 +1,10 @@
 # Village Voices changelog
 
+## Unreleased
+- Follow-ups in the Villages: Rebuilt talk box: what the talk box last showed them saying goes in as their own line before yours, so they answer it as something they said to you.
+- Emerald tips: they hear how many you gave, not just "an emerald".
+- The Villages: Rebuilt talk box keeps its ". . ." while any answer from the villager is still on its way.
+
 ## 1.1.0
 
 ### Highlights
@@ -7,7 +12,7 @@
 - **Smarter replies:** no more word-for-word repeats, and item facts that follow your modpack's recipes.
 
 ### Changes
-- Answers questions asked in the Villages: Rebuilt talk box (same as "@Name" in chat), shown in the box rather than over their head.
+- Answers questions asked in the Villages: Rebuilt talk box (same as `@Name` in chat), shown in the box rather than over their head.
 - Reactions to gifts, requests and returned items are spoken in the talk box when it's open.
 - Villagers open their lines in the Villages: Rebuilt talk box with their own catch-word ("Hrm.", "Pah!").
 - Item facts only come up when you ask about an item, not on gifts or passing mentions.

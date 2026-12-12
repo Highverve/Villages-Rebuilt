@@ -99,6 +99,19 @@ public final class VillagesRebuiltApi {
          * (settling a fine, asking to be jailed): no answer is coming, and the talk ends.
          */
         boolean ask(Mob mob, String said);
+
+        /**
+         * As {@link #ask(Mob, String)}, with the line the talk box showed them saying just before (a scripted line, a
+         * fine's outcome, their last answer; may be empty): theirs, said to the player, so a follow-up makes sense.
+         */
+        default boolean ask(Mob mob, String said, String heard) {
+            return ask(mob, said);
+        }
+
+        /** Whether an answer from this speaker is still on its way (a question, or a reaction to something). */
+        default boolean thinking(Mob mob) {
+            return false;
+        }
     }
 
     private static Asker asker;
@@ -498,7 +511,7 @@ public final class VillagesRebuiltApi {
         for (String extra : new String[] {Summons.status(mob, p), Kids.status(mob, p), Rumors.status(mob, p),
                 Homes.status(mob, p), Standing.status(mob, p), Illness.status(mob, p), Bonds.status(mob),
                 Events.status(mob, p), Elder.status(mob, p), Calendar.status(mob, p), Targets.status(mob, p),
-                Service.status(mob, p), Appearance.status(mob, p), Social.status(mob, p), Lost.status(mob, p),
+                Service.status(mob, p), Appearance.status(mob, p), Social.status(mob, p), Lost.status(mob, p), Notices.status(mob, p),
                 Repairs.status(mob, p), houses ? Builds.status(mob, p) : "",
                 houses ? Houses.status(mob, p) : "", Settlements.status(mob, p, topic),
                 Settlements.titleStatus(mob, p, topic), Zombies.status(mob, p)}) {

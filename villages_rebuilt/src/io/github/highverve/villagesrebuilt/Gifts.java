@@ -110,6 +110,35 @@ final class Gifts {
         }
     }
 
+    /**
+     * Some of the emeralds in hand, counted out on the talk's "How many?" page. A payment owed to them takes what it
+     * needs first (what's left over stays in hand); otherwise they're a tip.
+     */
+    static void giveEmeralds(AbstractVillager mob, ServerPlayer p, ItemStack held, int n) {
+        if (n <= 0 || !held.is(Items.EMERALD)) {
+            return;
+        }
+        n = Math.min(n, held.getCount());
+        ItemStack part = held.copyWithCount(n);
+        if (settle(mob, p, part)) {
+            held.shrink(n - part.getCount());
+            return;
+        }
+        int used = Orders.pay(mob, p, n);
+        if (used <= 0) {
+            used = Loans.repay(mob, p, n);
+        }
+        if (used > 0) {
+            held.shrink(used);
+            mob.playSound(SoundEvents.VILLAGER_YES, 1f, 1f);
+            return;
+        }
+        held.shrink(n);
+        gain(mob, p, 2 * n);
+        mob.playSound(SoundEvents.VILLAGER_YES, 1f, 1f);
+        VillagesRebuiltApi.fire(mob, p, "gift_tip", n == 1 ? "an emerald" : n + " emeralds");
+    }
+
     /** A key sold, goods delivered, a lost item returned, or a payment: true when the item was taken as one of those. */
     private static boolean settle(AbstractVillager mob, ServerPlayer p, ItemStack held) {
         return Keys.sell(mob, p, held) || Service.deliver(mob, p, held) || Lost.giveBack(mob, p, held) || Repairs.pay(mob, p, held)

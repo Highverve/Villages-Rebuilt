@@ -162,6 +162,13 @@ public final class JadeCompat implements IWailaPlugin {
             if (need != null) {
                 data.putString(NEED, need);
             }
+            if (mob instanceof net.minecraft.world.entity.animal.Animal
+                    && mob.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+                String owner = Livestock.ownerName(sl, mob);
+                if (owner != null) {
+                    data.putString("village_life_owner", owner);
+                }
+            }
             var parents = Family.parents(mob);
             if (parents.size() == 2) {
                 data.putString(PARENTS, parents.get(0) + " & " + parents.get(1));
@@ -173,6 +180,11 @@ public final class JadeCompat implements IWailaPlugin {
             CompoundTag d = acc.getServerData();
             if (d.contains(ELDER)) {
                 tooltip.add(Component.literal(d.getString(ELDER)).withStyle(ChatFormatting.GOLD));
+            }
+            if (d.contains("village_life_owner")) {
+                String o = d.getString("village_life_owner");
+                tooltip.add(Component.literal(o.equals("the village") ? "Belongs to the village" : "Belongs to " + o)
+                        .withStyle(ChatFormatting.GOLD));
             }
             if (d.contains("village_life_lost")) {
                 tooltip.add(Component.literal(d.getString("village_life_lost")).withStyle(ChatFormatting.YELLOW));
