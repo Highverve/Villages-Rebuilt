@@ -476,7 +476,7 @@ final class Orders {
                     stop(mob);
                     if (now - o.lostSince > 20 * 30) {
                         if (p != null) {
-                            Regard.adjust(mob, p, -15);
+                            Regard.adjustPersonal(mob, p, -15);
                         } else {
                             Regard.set(mob, o.player, Regard.own(mob, o.player) - 15);
                         }
@@ -486,7 +486,7 @@ final class Orders {
                 }
                 o.lostSince = -1;
                 if (!LifeState.night(level)) {
-                    Regard.adjust(mob, p, 5);
+                    Regard.adjustPersonal(mob, p, 5);
                     goHome(mob, o, "escort_done", "", p);
                     return;
                 }

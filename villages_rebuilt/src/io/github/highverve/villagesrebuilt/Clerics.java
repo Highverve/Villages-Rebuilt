@@ -35,7 +35,7 @@ final class Clerics {
         t.putLong(k, day);
         root.put(KEY, t);
         int gain = LifeSettings.get().confessionRegard;
-        Regard.adjust(cleric, p, gain);
+        Regard.adjustPersonal(cleric, p, gain);
         level.sendParticles(ParticleTypes.END_ROD, p.getX(), p.getY() + 2.2, p.getZ(), 12, 0.3, 0.2, 0.3, 0.02);
         level.playSound(null, p.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, p.getSoundSource(), 1f, 1.2f);
         VillagesRebuilt.LOG.info("[villages_rebuilt] {} confessed to {}: +{} regard", p.getName().getString(),

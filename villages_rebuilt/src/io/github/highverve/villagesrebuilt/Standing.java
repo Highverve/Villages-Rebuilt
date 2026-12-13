@@ -6,12 +6,97 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 
-/** Your standing in a village as a title ("Friend of Arcanholm", "Known Thief"...), from the whole town's regard. */
+/**
+ * Your standing in a village: a number of its own (-100..100), kept per village and player, and the title it earns
+ * ("Friend of Arcanholm", "Known Thief"...). It started out as the average of the folk's regard, and moves with what
+ * you do for (or to) the village as a whole: a change of regard among its folk counts for its share of the village
+ * (every adult +1 is standing +1), a kindness to one villager for a quarter, talk not at all. Deaths, and folk out
+ * of the village, don't move it. Like regard it mends: a bad name 3 a day back toward nothing, a good one fades 1 a
+ * day but never below the last 25 reached.
+ */
 final class Standing {
     record Title(String text, int average, int tone) {
     }
 
     private Standing() {
+    }
+
+    /** One player's standing in one village. */
+    static final class St {
+        double v;
+        int peak;
+        long day;
+    }
+
+    private static java.util.Map<String, St> table(String vk) {
+        if (LifeState.data.standing == null) {
+            LifeState.data.standing = new java.util.HashMap<>();
+        }
+        return LifeState.data.standing.computeIfAbsent(vk, k -> new java.util.HashMap<>());
+    }
+
+    /** The record, started from the folk's regard if there is none yet; null if there's none and nobody to ask. */
+    private static St rec(ServerLevel level, BlockPos bell, java.util.UUID player) {
+        BlockPos main = Crimes.main(level, bell);
+        var t = table(Builds.vkey(level, main));
+        St s = t.get(player.toString());
+        long day = level.getDayTime() / 24000L;
+        if (s == null) {
+            var folk = Crimes.folk(level, main);
+            if (folk.isEmpty()) {
+                return null;
+            }
+            Player p = level.getPlayerByUUID(player);
+            double sum = 0;
+            for (Mob m : folk) {
+                sum += p != null ? Regard.get(m, p) : Regard.own(m, player);
+            }
+            s = new St();
+            s.v = sum / folk.size();
+            s.peak = (int) Math.max(0, Math.round(s.v));
+            s.day = day;
+            t.put(player.toString(), s);
+            return s;
+        }
+        long days = day - s.day;
+        if (days > 0) {
+            s.day = day;
+            if (s.v < 0) {
+                s.v = Math.min(0, s.v + 3 * days);
+            } else if (s.v > 0) {
+                int floor = Math.min(100, s.peak / 25 * 25);
+                if (s.v > floor) {
+                    s.v = Math.max(floor, s.v - days);
+                }
+            }
+        }
+        return s;
+    }
+
+    /** The player's standing in this village, -100..100. */
+    static int get(ServerLevel level, BlockPos bell, Player p) {
+        St s = rec(level, bell, p.getUUID());
+        return s == null ? 0 : (int) Math.round(s.v);
+    }
+
+    /** Makes sure the record exists (before a change of regard, so the change isn't counted twice). */
+    static void ensure(ServerLevel level, BlockPos bell, java.util.UUID player) {
+        rec(level, bell, player);
+    }
+
+    /** Raises or lowers the player's standing here directly. */
+    static void add(ServerLevel level, BlockPos bell, java.util.UUID player, double by) {
+        if (by == 0) {
+            return;
+        }
+        St s = rec(level, bell, player);
+        if (s == null) {
+            s = new St(); // nobody about to ask: start from nothing
+            s.day = level.getDayTime() / 24000L;
+            table(Builds.vkey(level, Crimes.main(level, bell))).put(player.toString(), s);
+        }
+        s.v = Math.max(-100, Math.min(100, s.v + by));
+        s.peak = Math.max(s.peak, (int) Math.round(s.v));
     }
 
     static String placeName(ServerLevel level, BlockPos bell) {

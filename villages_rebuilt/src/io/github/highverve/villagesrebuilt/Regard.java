@@ -1,5 +1,6 @@
 package io.github.highverve.villagesrebuilt;
 
+import net.minecraft.core.BlockPos;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Mob;
@@ -95,11 +96,56 @@ final class Regard {
         return Math.max(-100, Math.min(100, r));
     }
 
+    /** A change of regard; the village's standing moves by its share of the village (see Standing). */
     static void adjust(Mob mob, Player player, int delta) {
+        adjust(mob, player, delta, -1);
+    }
+
+    /** A kindness (or wrong) done to this one villager: standing moves by a quarter of it. */
+    static void adjustPersonal(Mob mob, Player player, int delta) {
+        adjust(mob, player, delta, 0.25);
+    }
+
+    /** Talk: regard only, standing doesn't move. */
+    static void adjustRegardOnly(Mob mob, Player player, int delta) {
+        adjust(mob, player, delta, 0);
+    }
+
+    /** The folk counted for a village's standing, a second at a time (a reward to everyone asks once, not once each). */
+    private static final java.util.Map<String, long[]> FOLK_COUNT = new java.util.HashMap<>();
+
+    /** @param share of the change that goes to standing; -1 for "one villager's share of the village". */
+    private static void adjust(Mob mob, Player player, int delta, double share) {
         if (delta == 0) {
             return;
         }
-        set(mob, player.getUUID(), own(mob, player.getUUID()) + delta);
+        BlockPos main = null;
+        if (share != 0 && mob.level() instanceof net.minecraft.server.level.ServerLevel sl && !mob.isBaby()) {
+            String vk = mob instanceof net.minecraft.world.entity.npc.Villager v ? Membership.of(sl, v) : null;
+            BlockPos bell = vk != null ? keyPos(vk) : Crimes.bell(sl, mob.blockPosition(), 96);
+            if (bell != null && (vk == null || sl.dimension().location().toString().equals(vk.substring(0, vk.indexOf('|'))))) {
+                main = Crimes.main(sl, bell);
+                Standing.ensure(sl, main, player.getUUID());
+            }
+        }
+        int before = own(mob, player.getUUID());
+        set(mob, player.getUUID(), before + delta);
+        int moved = own(mob, player.getUUID()) - before;
+        if (main != null && moved != 0) {
+            var sl = (net.minecraft.server.level.ServerLevel) mob.level();
+            double part = share;
+            if (share < 0) {
+                String k = Builds.vkey(sl, main);
+                long now = sl.getGameTime();
+                long[] c = FOLK_COUNT.get(k);
+                if (c == null || now - c[0] > 20) {
+                    c = new long[] {now, Math.max(1, Crimes.folk(sl, main).size())};
+                    FOLK_COUNT.put(k, c);
+                }
+                part = 1.0 / c[1];
+            }
+            Standing.add(sl, main, player.getUUID(), moved * part);
+        }
         if (LifeSettings.get().regardParticles && mob.level() instanceof net.minecraft.server.level.ServerLevel sl) {
             int n = Math.min(8, 1 + Math.abs(delta) / 2);
             sl.sendParticles(delta > 0 ? net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER
@@ -110,6 +156,16 @@ final class Regard {
         if (gossips != null) {
             gossips.add(player.getUUID(), delta > 0 ? GossipType.MINOR_POSITIVE : GossipType.MINOR_NEGATIVE,
                     Math.abs(delta));
+        }
+    }
+
+    /** "minecraft:overworld|x,y,z" -> its position. */
+    private static BlockPos keyPos(String vk) {
+        try {
+            String[] f = vk.substring(vk.indexOf('|') + 1).split(",");
+            return new BlockPos(Integer.parseInt(f[0]), Integer.parseInt(f[1]), Integer.parseInt(f[2]));
+        } catch (RuntimeException e) {
+            return null;
         }
     }
 
@@ -195,7 +251,7 @@ final class Regard {
             root.put(TALK, t);
             mood = -take;
         }
-        adjust(mob, player, mood);
+        adjustRegardOnly(mob, player, mood);
     }
 
     private static final String RUDE = "villages_rebuilt:rude_loss";
@@ -215,7 +271,7 @@ final class Regard {
         int take = Math.min(amount, Math.max(0, 8 - t.getInt("lost")));
         t.putInt("lost", t.getInt("lost") + take);
         root.put(RUDE, t);
-        adjust(mob, player, -take);
+        adjustRegardOnly(mob, player, -take);
     }
 
     /** After two villagers talk, their opinions of the player drift a little toward each other. */

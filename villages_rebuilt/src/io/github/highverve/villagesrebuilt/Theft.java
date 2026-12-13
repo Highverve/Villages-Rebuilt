@@ -182,7 +182,7 @@ final class Theft {
                 continue;
             }
             if (m == owner) {
-                Regard.adjust(m, p, -LifeSettings.get().theftOwnPenalty);
+                Regard.adjustPersonal(m, p, -LifeSettings.get().theftOwnPenalty);
                 ownerSaw = true;
                 speaker = m;
             } else {

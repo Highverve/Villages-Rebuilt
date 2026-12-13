@@ -179,7 +179,7 @@ final class Lost {
         }
         held.shrink(held.getCount());
         mob.playSound(SoundEvents.VILLAGER_CELEBRATE, 1f, 1f);
-        Regard.adjust(mob, p, 6);
+        Regard.adjustPersonal(mob, p, 6);
         int pay = 1 + RNG.nextInt(3);
         BehaviorUtils.throwItem(mob, new ItemStack(Items.EMERALD, pay), p.position());
         for (L l : all()) {

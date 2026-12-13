@@ -1,6 +1,13 @@
 # Village Voices changelog
 
-## Unreleased
+## 1.1.1
+
+### Highlights
+- **Curious villagers:** they answer what you tell them and often ask a follow-up (how a delivery was received, what the road was like), and they know about deliveries you finished for their village.
+- **Follow-ups in the talk box:** what the box last showed them saying counts as their own line, so you can reply to it.
+
+### Changes
+- Needs Villages: Rebuilt 1.1.1 when it's installed.
 - Follow-ups in the Villages: Rebuilt talk box: what the talk box last showed them saying goes in as their own line before yours, so they answer it as something they said to you.
 - Emerald tips: they hear how many you gave, not just "an emerald".
 - The Villages: Rebuilt talk box keeps its ". . ." while any answer from the villager is still on its way.

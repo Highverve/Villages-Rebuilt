@@ -1,6 +1,16 @@
 # Villages: Rebuilt changelog
 
-## Unreleased
+## 1.1.1
+
+### Highlights
+- **Standing is its own number:** each village keeps your standing, so a bad night that kills half its folk no longer drags it down. Work for the whole village counts in full, kindness to one villager for a quarter, and talk changes regard only.
+- **Type to talk:** with Village Voices, a line to type on sits under the replies on every page of the talk box.
+- **Votes in the talk box:** it opens by itself when an item is read out at the bell, with Yes, No, Stay Silent and a running count.
+- **Rent a Bed:** arrive late with a delivery? The Elder lets a spare bed for the night for 2 emeralds.
+- **Notices, tidied:** Important (mail, deliveries, messages) and Restock are counted apart, the Elder's notices sit under Affairs, and a village asks how your deliveries went.
+- **Repairs and signs:** doors broken down in the night are put back each morning, and door signs now go up in ChoiceTheorem's Overhauled Villages.
+
+### Changes
 - With Village Voices, a line to type on sits under the replies on every page of the talk, in place of the "Talk" reply: start typing (or click it) to say something, and their answer comes in place of their line with the replies still below. What they'd just said (a greeting, a story, a fine settled) goes with it as theirs, so you can follow it up. Number keys still pick replies until you've typed something; Escape clears the line, and a second walks off.
 - Gifting emeralds lets you pick how many first: step the count with the - and + buttons, the scroll wheel or the left and right arrows (Shift for ten at a time), starting at 1. A loan or payment owed to them is taken from it first.
 - Jade shows "Belongs to <village>" on the village's animals: livestock it bought and their young, and the animals of a world-built village within its bounds.
@@ -10,7 +20,7 @@
 - ". . ." now stays until every answer on its way has come (a reaction to a harvest gift, then your question), not just the first.
 - The Notices page is split in two: **Important** (mail, deliveries and warnings) at the top, and **Restock** (wanted goods) below. Restock keeps up to 5; Important allows 1 under 10 villagers, 2 under 20, and 3 from 20 up. Restock no longer crowds mail and deliveries off the board.
 - Votes in the talk box: when an item is read out at the bell, the box opens by itself beside the Elder (or the proposer) with Yes, No, Stay Silent and Leave, and a running count of ayes and nays. The outcome shows in the box for a moment before the next item. Leave (or Escape) keeps you silent for the rest of the day's vote; right-click the bell to come back. The box waits if you're in another screen, in a fight, gliding or riding ("right-click the bell to take part"). Your view turns to the speaker as it opens (setting: Turn to the Speaker). `@vote` still works.
-- The Ledger's pages are in a new order: Folk, Notices, Planning; Threats, Allies, Expeditions; Politics, Storehouse, Calendar.
+- The Ledger's pages are in a new order: Folk, Notices, Planning; Threats, Allies, Politics; Expeditions, Storehouse, Calendar.
 - The Elder's chests, letters and messages to carry are under Affairs > Notices, not on the main page.
 - Warnings are now **Messages** on the Notices page and in the talk box. The letter's sign-off is on a page of its own, so a long message no longer cuts off the sending village's name.
 - A Delivery Chest, letter or message in hand isn't offered as a gift.
@@ -24,10 +34,10 @@
 - Sowing Day: planting in the village now says so (from the first crop, then every fourth), with the regard it earns; without farmers, the whole village thanks you.
 - Door signs now go up in ChoiceTheorem's Overhauled Villages (their houses and workshops weren't recognised before), and the Planning page lists those villages' own buildings too.
 - Doors broken down in the night (zombies) are found each morning and put back by the repair crew, in any of the village's own buildings except a house a player owns.
-- The Ledger's pages: Politics and Expeditions swap places.
 - A baby villager starts out feeling about you as its parents do, on average.
 - Back from a Ledger view (following someone, a jail cell...), the Ledger opens a moment later, so Spatial GUI hangs it in front of you again rather than where the view's camera was looking.
 - A village remembers the deliveries you finished for it (a chest, a message, its letters) for 3 days, so its folk can ask how it went.
+- **Standing is its own number now**, kept by each village, instead of the average regard of whoever is near the bell. A night that kills half the village, or folk out in the fields, no longer moves it. It starts from the old average, then moves with what you do: anything for or against the whole village (notices, deliveries, defence, festivals, votes, fines paid) counts in full; a kindness to one villager (gifts, cures, requests, loans) counts for a quarter; talk only changes regard. Killing or striking villagers costs standing directly. Like regard, a bad name mends 3 a day and a good one fades 1 a day, never below the last 25 reached.
 - While a Village Voices answer is on its way, ". . ." stays under their line, even when you turn to another page, until the answer takes the line's place.
 
 ## 1.1.0

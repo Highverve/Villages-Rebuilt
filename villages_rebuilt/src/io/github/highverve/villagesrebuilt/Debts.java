@@ -62,7 +62,7 @@ final class Debts {
         CompoundTag t = root.getCompound(KEY);
         if (use >= owed) {
             root.remove(KEY);
-            Regard.adjust(mob, p, 4);
+            Regard.adjustPersonal(mob, p, 4);
             VillagesRebuiltApi.fire(mob, p, "debt_paid", String.valueOf(use));
         } else {
             t.putInt("amount", owed - use);
@@ -89,7 +89,7 @@ final class Debts {
         if (now - due > GRACE) {
             root.remove(KEY);
             if (debtor != null) {
-                Regard.adjust(mob, debtor, -25);
+                Regard.adjustPersonal(mob, debtor, -25);
                 VillagesRebuiltApi.fire(mob, debtor, "debt_unpaid", String.valueOf(t.getInt("amount")));
             } else {
                 // they left: remember it against them when they're next met

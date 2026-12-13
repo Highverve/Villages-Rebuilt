@@ -139,7 +139,7 @@ final class Extortion {
         Gifts.drop(mob, new ItemStack(Items.EMERALD, give), p);
         mob.playSound(SoundEvents.VILLAGER_HURT, 1f, 1f);
         // the cost
-        Regard.adjust(mob, p, -35);
+        Regard.adjustPersonal(mob, p, -35);
         if (mob.level() instanceof net.minecraft.server.level.ServerLevel sl) {
             Crimes.add(sl, mob.blockPosition(), p, give * 2 + 5, "shaking down " + mob.getName().getString(), false,
                     false);

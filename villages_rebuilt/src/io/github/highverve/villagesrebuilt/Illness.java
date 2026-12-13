@@ -90,7 +90,7 @@ final class Illness {
         if (mob.level() instanceof ServerLevel sl) {
             sl.sendParticles(ParticleTypes.HEART, mob.getX(), mob.getEyeY() + 0.5, mob.getZ(), 4, 0.3, 0.2, 0.3, 0);
         }
-        Regard.adjust(mob, p, LifeSettings.get().cureRegard);
+        Regard.adjustPersonal(mob, p, LifeSettings.get().cureRegard);
         VillagesRebuilt.LOG.info("[villages_rebuilt] {} cured {} with {}", p.getName().getString(), mob.getName().getString(), name);
         if (mob.level() instanceof net.minecraft.server.level.ServerLevel sl) {
             Rumors.good(sl, mob.blockPosition(), p, "cured a sick villager in");

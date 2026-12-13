@@ -84,7 +84,7 @@ final class Kids {
         }
         t.putInt("n", t.getInt("n") + 1);
         child.getPersistentData().put(RIDDLES, t);
-        Regard.adjust(child, p, 1);
+        Regard.adjustPersonal(child, p, 1);
         return null;
     }
 
@@ -291,7 +291,7 @@ final class Kids {
                     if (found(kid, p)) {
                         it.remove();
                         bar(p, "Found " + Msg.g(kid.getName().getString()) + "!", null);
-                        Regard.adjust(kid, p, LifeSettings.get().hideAndSeekRegard);
+                        Regard.adjustPersonal(kid, p, LifeSettings.get().hideAndSeekRegard);
                         kid.playSound(SoundEvents.VILLAGER_CELEBRATE, 1f, 1.4f);
                         VillagesRebuiltApi.fire(kid, p, "hs_found", "");
                         continue;

@@ -84,7 +84,7 @@ final class Loans {
         if (use >= owed) {
             mob.getPersistentData().remove(KEY);
             boolean late = mob.level().getGameTime() > t.getLong("due");
-            Regard.adjust(mob, p, late ? 2 : 5);
+            Regard.adjustPersonal(mob, p, late ? 2 : 5);
             VillagesRebuiltApi.fire(mob, p, "loan_repaid", String.valueOf(use));
         } else {
             t.putInt("owed", owed - use);
@@ -107,7 +107,7 @@ final class Loans {
         if (now > due + GRACE) {
             mob.getPersistentData().remove(KEY);
             if (debtor != null) {
-                Regard.adjust(mob, debtor, -30);
+                Regard.adjustPersonal(mob, debtor, -30);
                 for (Mob o : mob.level().getEntitiesOfClass(Mob.class, mob.getBoundingBox().inflate(32),
                         o -> o != mob && (o instanceof AbstractVillager || GuardCompat.isGuard(o)))) {
                     Regard.adjust(o, debtor, -6);

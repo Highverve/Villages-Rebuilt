@@ -95,7 +95,7 @@ final class Gifts {
         // Guard Villagers turns a jobless villager into a guard when handed a weapon: let it do that.
         if (mob instanceof Villager v && !v.isBaby() && Guards.mayEnlist(v) && ModList.get().isLoaded("guardvillagers")
                 && held.is(GUARD_CONVERT)) {
-            Regard.adjust(mob, p, 5);
+            Regard.adjustPersonal(mob, p, 5);
             return;
         }
         e.setCanceled(true);
@@ -179,7 +179,7 @@ final class Gifts {
                     pe -> !pe.effect().getEffect().value().isBeneficial());
             if (gross) {
                 mob.playSound(SoundEvents.VILLAGER_NO, 1f, 1f);
-                Regard.adjust(mob, p, -2);
+                Regard.adjustPersonal(mob, p, -2);
                 VillagesRebuiltApi.fire(mob, p, "gift_gross", name);
                 return;
             }
@@ -205,7 +205,7 @@ final class Gifts {
             potion.forEachEffect(effects::add);
             if (effects.stream().anyMatch(ef -> !ef.getEffect().value().isBeneficial())) {
                 mob.playSound(SoundEvents.VILLAGER_NO, 1f, 1f);
-                Regard.adjust(mob, p, -5);
+                Regard.adjustPersonal(mob, p, -5);
                 VillagesRebuiltApi.fire(mob, p, "gift_poison", name);
                 return;
             }
@@ -270,7 +270,7 @@ final class Gifts {
         int add = Math.min(amount, Math.max(0, LifeSettings.get().giftRegardPerDay - t.getInt("n")));
         t.putInt("n", t.getInt("n") + add);
         root.put(GAIN, t);
-        Regard.adjust(mob, p, add);
+        Regard.adjustPersonal(mob, p, add);
     }
 
     static boolean weapon(ItemStack s) {

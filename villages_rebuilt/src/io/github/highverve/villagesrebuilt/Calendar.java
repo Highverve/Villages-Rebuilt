@@ -391,8 +391,9 @@ final class Calendar {
             farmers = level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(64, 24, 64),
                     Membership.mine(level, bell, v -> v.isAlive() && !v.isBaby()));
         }
+        Standing.add(level, bell, p.getUUID(), 1); // the village's festival: standing in full
         for (Villager v : farmers) {
-            Regard.adjust(v, p, 1);
+            Regard.adjustRegardOnly(v, p, 1);
             if (!v.isSleeping() && (thanker == null || v.distanceToSqr(p) < thanker.distanceToSqr(p))) {
                 thanker = v;
             }

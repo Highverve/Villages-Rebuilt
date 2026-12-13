@@ -269,7 +269,7 @@ final class Mail {
         n.letters.set(i, String.join("|", x));
         long paid = Treasury.take(level, BlockPos.of(n.home), 1, "a letter delivered");
         Notices.pay(p, (int) paid);
-        Regard.adjust(mob, p, 1);
+        Regard.adjustPersonal(mob, p, 1);
         String line = switch (x[KIND]) {
             case "love" -> love(level, mob, x);
             case "friend" -> "~A letter from " + x[FROM] + "! How kind of you to bring it.";

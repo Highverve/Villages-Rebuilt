@@ -269,7 +269,7 @@ public final class VillagesRebuiltSettingsScreen extends Screen {
         t.num("zombieCaptureChance", "Zombie Villagers: Resident", 0, 100, 1, intPercent, "Chance a resident, a guard with no title or a golem takes a beaten zombie villager prisoner.");
         t.num("titleZombieCaptureChance", "Zombie Villagers: Marshal", 0, 100, 1, intPercent, "Chance a Marshal or Wallwarden (player or guard) takes a beaten zombie villager prisoner.");
         t.num("advisorZombieCaptureChance", "Zombie Villagers: Advisor", 0, 100, 1, intPercent, "Chance an Advisor or the Elder (player or guard) takes a beaten zombie villager prisoner.");
-        t.num("banishRegard", "Banished Below", -100, 0, 1, plain, "The average regard that gets you banished.");
+        t.num("banishRegard", "Banished Below", -100, 0, 1, plain, "The standing that gets you banished.");
         t.adv();
         t.num("banishRadius", "Banished To", 16, 256, 8, blocks, "How far from the bell guards push a banished player (no damage). A village with a palisade pushes them past it instead, if that's farther.");
 

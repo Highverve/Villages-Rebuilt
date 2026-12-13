@@ -268,6 +268,10 @@ final class Crimes {
             c.fine += Math.max(0, fine);
             c.fines++;
             c.lastOffense = now;
+            if ((kill || violence) && bell != null) {
+                // what vanilla gossip used to carry into the folk's average: a killing, a blow
+                Standing.add(level, bell, p.getUUID(), kill ? -25 : -3);
+            }
         }
         c.reasons.remove(reason);
         c.reasons.add(reason);
@@ -473,7 +477,13 @@ final class Crimes {
         return c != null && c.banishedUntil > now;
     }
 
+    /** The player's standing in this village (its own number now; see Standing). */
     static int villageRegard(ServerLevel level, BlockPos bell, Player p) {
+        return Standing.get(level, bell, p);
+    }
+
+    /** The folk's average regard for the player (what standing started from). */
+    static int folkRegard(ServerLevel level, BlockPos bell, Player p) {
         List<net.minecraft.world.entity.Mob> vs = folk(level, bell);
         if (vs.isEmpty()) {
             return 0;
