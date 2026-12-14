@@ -1,6 +1,18 @@
 # Villages: Rebuilt changelog
 
-## Unreleased
+## 1.1.2
+
+### Highlights
+- **Villager services:** a new Services reply. Smiths repair your gear, the cleric blesses you with golden hearts, the butcher feeds you, the librarian renames things (and with Village Voices finds you books), and the cartographer sells maps to nearby structures.
+- **Swaying a vote:** a Vote reply shows how each villager means to vote. Your vote at the bell, good arguments (with Village Voices) and fine gifts can bring them round.
+- **Outsider law:** some villages ask a toll of outsiders, and the Neighbours page shows how each nearby village takes to them.
+- **Village lights:** builders put up lamp posts in a village's dark corners, and a More Lights vote adds more.
+- **Plans notices and the Elder's Wares:** take on work for the village itself with its tools, bought from the Elder in the talk box.
+- **Road surveys:** with RoadWeaver, carry a Surveyor's Stake to a neighbouring village to have a road built.
+- **Calmer horde nights:** the bell rings three times, villagers stop running from house to house, and they shut their own doors.
+- **Supplies overflow:** a full village sells its spare goods to the wandering trader on Market Day.
+
+### Changes
 - **Villager services:** many villagers now do things for you for a few emeralds, under a new **Services** reply. Prices follow how much work it is, a little cheaper the more they like you; the village's tax share goes to the Treasury, and using a service warms them to you (once a day).
   - **Armourer:** repairs your Helm, Chest, Legs, Boots, or Everything at once. **Weaponsmith:** the weapon in hand (vanilla weapons only). **Toolsmith:** pickaxes, shovels, hoes, shears, flint and steel. **Fisherman:** fishing rods. **Leatherworker:** leather armour, and elytra at master rank.
   - Enchanted gear needs a journeyman or better; netherite needs a master.

@@ -1,7 +1,13 @@
 # Village Voices changelog
 
-## Unreleased
+## 1.1.2
 
+### Highlights
+- **Arguing a vote:** in Villages: Rebuilt's Vote reply, type your case and the model judges which side it pushes and how strong it is.
+- **The librarian's books:** ask a Villages: Rebuilt librarian for a book on anything, and they write you one of about three pages.
+
+### Changes
+- Needs Villages: Rebuilt 1.1.2 when it's installed.
 - Writes the librarian's books (Villages: Rebuilt's Request Book): a short book of about three pages on whatever you ask for, under a title of a few words (a long title is asked for again, shorter).
 - Arguments about a vote are logged with the model's verdict.
 - Judges your arguments to villagers about a coming vote (Villages: Rebuilt's Vote reply): which side they push and whether it's a strong, fair, weak or rude point.
