@@ -787,7 +787,7 @@ final class Repairs {
                 p.sendSystemMessage(Msg.of((b.place.equals("the village") ? "The village" : Msg.g(b.place))
                         + " has finished repairing the damage you did (" + b.blocks + " blocks) and sends you the bill: "
                                 + Msg.g(b.amount + (b.amount == 1 ? " emerald" : " emeralds"))
-                                + ". ~~Pay a guard or the elder (sneak and hand them emeralds) within "
+                                + ". ~~Pay it to a guard or the elder within "
                                 + LifeSettings.get().fineDueDays + " days, or it becomes a fine.~~"));
                 VillagesRebuilt.LOG.info("[villages_rebuilt] {} billed {} {} for repairs ({} blocks)", b.place,
                         p.getName().getString(), b.amount, b.blocks);
@@ -834,6 +834,35 @@ final class Repairs {
             VillagesRebuiltApi.fire(mob, p, "bill_paid", "");
         } else {
             VillagesRebuiltApi.fire(mob, p, "bill_part", String.valueOf(b.amount));
+        }
+        LifeState.save();
+        return true;
+    }
+
+    /** Paying the bill from the talk box: as many emeralds as are carried, up to what's owed. True if any were paid. */
+    static boolean payFromInventory(Mob mob, ServerPlayer p) {
+        if (!(mob.level() instanceof ServerLevel level)) {
+            return false;
+        }
+        Bill b = billFor(level, mob.blockPosition(), p);
+        int have = p.getInventory().countItem(Items.EMERALD);
+        if (b == null || have <= 0) {
+            return false;
+        }
+        int use = Math.min(have, b.amount), left = use;
+        for (int i = 0; i < p.getInventory().getContainerSize() && left > 0; i++) {
+            ItemStack s = p.getInventory().getItem(i);
+            if (s.is(Items.EMERALD)) {
+                int n = Math.min(left, s.getCount());
+                s.shrink(n);
+                left -= n;
+            }
+        }
+        b.amount -= use;
+        Treasury.addNear(level, mob.blockPosition(), use, "repair bill paid by " + p.getName().getString(), false);
+        mob.playSound(SoundEvents.VILLAGER_YES, 1f, 0.9f);
+        if (b.amount <= 0) {
+            LifeState.data.bills.values().remove(b);
         }
         LifeState.save();
         return true;

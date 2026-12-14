@@ -202,7 +202,7 @@ final class Seals {
         return "banner:" + s.base + ";" + String.join(",", l);
     }
 
-    private static boolean isSeal(ItemStack st) {
+    static boolean isSeal(ItemStack st) {
         CustomData d = st.get(DataComponents.CUSTOM_DATA);
         return d != null && d.copyTag().getBoolean(TAG);
     }

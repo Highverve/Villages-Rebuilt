@@ -63,7 +63,7 @@ final class Notices {
     }
 
     static boolean important(Notice n) {
-        return !n.kind.equals("wanted");
+        return !n.kind.equals("wanted") && !n.kind.equals(PlanNotices.KIND);
     }
     /** Days a notice stays up untaken; a wanted notice's whole life. */
     static final int BOARD_DAYS = 3;
@@ -88,6 +88,8 @@ final class Notices {
         List<String> letters = new ArrayList<>();
         /** A warning: what it warns of. */
         String warning = "";
+        /** Plans: which work (building, palisade, path, light, obstacle), and the building it became, once staked. */
+        String plan = "", build = "";
     }
 
     /** A delivery finished: whose, what, to where, how it went, and the day. */
@@ -138,7 +140,7 @@ final class Notices {
     }
 
     /** A notice by id, and the village (key) it's from. */
-    private static Object[] find(String id) {
+    static Object[] find(String id) {
         for (var en : all().entrySet()) {
             for (Notice n : en.getValue()) {
                 if (n.id.equals(id)) {
@@ -149,7 +151,7 @@ final class Notices {
         return null;
     }
 
-    private static long today(ServerLevel level) {
+    static long today(ServerLevel level) {
         return level.getDayTime() / 24000L;
     }
 
@@ -298,12 +300,19 @@ final class Notices {
                 }
             }
             if (r.nextInt(3) == 0) {
+                // a road survey (with RoadWeaver): to a neighbour with no road yet
+                Notice road = Surveys.post(level, main, list, r, day);
+                if (road != null && road.pay <= purse) {
+                    list.add(road);
+                    purse -= road.pay;
+                }
                 continue;
             }
             // a delivery or warning: to a named neighbour
             ChunkPos self = Neighbours.startAt(level, main);
             List<Neighbours.Near> near = new ArrayList<>(Neighbours.nearest(level, main, self, 3));
-            near.removeIf(nb -> nb.dist() > 2000 || list.stream().anyMatch(n -> n.targetStart == nb.start().toLong()));
+            near.removeIf(nb -> nb.dist() > 2000 || list.stream().anyMatch(n -> n.targetStart == nb.start().toLong())
+                    || Tolls.closed(level, nb.start()));
             if (near.isEmpty()) {
                 continue;
             }
@@ -334,6 +343,7 @@ final class Notices {
                 purse -= n.pay;
             }
         }
+        PlanNotices.post(level, main, list, r, day);
         LifeState.save();
     }
 
@@ -343,18 +353,40 @@ final class Notices {
         List<Net.Row> out = new ArrayList<>();
         long day = today(level);
         String me = p.getUUID().toString();
+        int standing = Crimes.villageRegard(level, main, p);
         List<Notice> sorted = new ArrayList<>(of(level, main));
-        sorted.sort(java.util.Comparator.comparing(n -> important(n) ? 0 : 1)); // important first, restock under
-        boolean importantShown = false, restockShown = false;
+        // important first, then Plans, restock under
+        sorted.sort(java.util.Comparator.comparing(n -> important(n) ? 0 : n.kind.equals(PlanNotices.KIND) ? 1 : 2));
+        boolean importantShown = false, restockShown = false, plansShown = false;
         for (Notice n : sorted) {
+            boolean plan = n.kind.equals(PlanNotices.KIND);
             if (important(n) && !importantShown) {
                 importantShown = true;
                 out.add(new Net.Row(Net.DIVIDER, "Important"));
-            } else if (!important(n) && !restockShown) {
+            } else if (plan && !plansShown) {
+                plansShown = true;
+                out.add(new Net.Row(Net.DIVIDER, "Plans"));
+            } else if (!important(n) && !plan && !restockShown) {
                 restockShown = true;
                 out.add(new Net.Row(Net.DIVIDER, "Restock"));
             }
-            String pay = n.pay + (n.pay == 1 ? " emerald" : " emeralds");
+            if (plan) {
+                String need = standing < needs(n) && !p.isCreative() ? "Needs standing " + needs(n) + " · " : "";
+                if (n.taken >= 0) {
+                    boolean mine = n.taker.equals(me);
+                    out.add(new Net.Row(PlanNotices.label(n.plan), (mine ? "You're on it" : "Taken by someone else") + " · "
+                            + PlanNotices.work(n) + " · +1 standing", List.of(PlanNotices.icon(n.plan)),
+                            mine ? "Drop" : "", mine ? "notice:drop:" + n.id : ""));
+                } else {
+                    long left = n.until - day;
+                    out.add(new Net.Row(PlanNotices.label(n.plan), need + PlanNotices.work(n) + " · +1 standing · from the Elder · "
+                            + (left <= 0 ? "last day" : left == 1 ? "1 day left" : left + " days left"),
+                            List.of(PlanNotices.icon(n.plan)), "", ""));
+                }
+                continue;
+            }
+            String pay = (standing < needs(n) && !p.isCreative() ? "Needs standing " + needs(n) + " · " : "")
+                    + n.pay + (n.pay == 1 ? " emerald" : " emeralds");
             if (n.kind.equals("wanted")) {
                 long left = n.until - day;
                 String sub = "For " + n.forWhom + " · " + pay + " · " + (left <= 0 ? "last day" : left == 1 ? "1 day left" : left + " days left")
@@ -367,7 +399,7 @@ final class Notices {
                         + (left <= 0 ? "last day" : left == 1 ? "1 day left" : left + " days left")
                         : "Collect the letters from the Elder · " + n.days + (n.days == 1 ? " day" : " days") + " to deliver";
                 out.add(new Net.Row("Mail: " + open + (open == 1 ? " letter" : " letters") + " around the village",
-                        "1 emerald a letter · " + when, List.of("minecraft:paper"), "", ""));
+                        (standing < needs(n) && !p.isCreative() ? "Needs standing " + needs(n) + " · " : "") + "1 emerald a letter · " + when, List.of("minecraft:paper"), "", ""));
             } else {
                 String when;
                 if (n.taken >= 0) {
@@ -377,13 +409,18 @@ final class Notices {
                 } else {
                     when = "Collect the chest from the Elder · " + n.days + " days to deliver";
                 }
-                boolean warn = n.kind.equals("warning");
+                boolean warn = n.kind.equals("warning"), road = n.kind.equals(Surveys.KIND);
                 if (warn && n.taken < 0) {
                     when = "Collect the message from the Elder · " + n.days + " days to deliver";
                 }
-                out.add(new Net.Row(warn ? "Carry a message to " + n.targetName : "Deliver supplies to " + n.targetName,
-                        way(n) + " · " + pay + " · " + when,
-                        List.of(warn ? "minecraft:written_book" : "villages_rebuilt:delivery_chest"), "", ""));
+                if (road) {
+                    when = n.taken >= 0 ? when.replace("carrying it", "surveying it")
+                            : "Collect the stake from the Elder · " + n.days + " days to set it";
+                }
+                out.add(new Net.Row(road ? "Survey a road to " + n.targetName : warn ? "Carry a message to " + n.targetName
+                        : "Deliver supplies to " + n.targetName, way(n) + " · " + pay + " · " + when,
+                        List.of(road ? "villages_rebuilt:surveyors_stake" : warn ? "minecraft:written_book"
+                                : "villages_rebuilt:delivery_chest"), "", ""));
             }
         }
         if (out.isEmpty()) {
@@ -408,14 +445,33 @@ final class Notices {
 
     /** The talk box's notice replies for this villager: id, label, tip, icon. */
     /** The Elder's Affairs > Notices: the important notices waiting to be carried (chests, letters, messages). */
-    static void takeReplies(ServerLevel level, Mob mob, List<String[]> out) {
+    /** The standing a notice of this kind wants: carrying to other villages more than the village's own errands. */
+    static int needs(Notice n) {
+        LifeSettings s = LifeSettings.get();
+        return n.kind.equals("delivery") || n.kind.equals("warning") || n.kind.equals(Surveys.KIND) ? s.noticeTravelStanding
+                : s.noticeStanding;
+    }
+
+    private static boolean allowed(ServerLevel level, BlockPos main, ServerPlayer p, Notice n) {
+        return p.isCreative() || Crimes.villageRegard(level, main, p) >= needs(n);
+    }
+
+    /** @return how many were left out for want of standing */
+    static int takeReplies(ServerLevel level, Mob mob, ServerPlayer p, List<String[]> out) {
         BlockPos bell = Crimes.bell(level, mob.blockPosition(), 96);
         BlockPos main = bell == null ? null : Crimes.main(level, bell);
         if (main == null || Elder.elderOf(mob) == null) {
-            return;
+            return 0;
         }
+        int hidden = 0;
         for (Notice n : of(level, main)) {
             if (n.taken >= 0) {
+                continue;
+            }
+            if ((n.kind.equals("delivery") || n.kind.equals("mail") || n.kind.equals("warning") || n.kind.equals(PlanNotices.KIND)
+                    || n.kind.equals(Surveys.KIND))
+                    && !allowed(level, main, p, n)) {
+                hidden++;
                 continue;
             }
             switch (n.kind) {
@@ -424,10 +480,15 @@ final class Notices {
                 case "mail" -> out.add(new String[] {"notice:take:" + n.id, "Letters {}", "", "minecraft:paper"});
                 case "warning" -> out.add(new String[] {"notice:take:" + n.id, "Message for " + n.targetName + " {}", "",
                         "minecraft:written_book"});
+                case Surveys.KIND -> out.add(new String[] {"notice:take:" + n.id, "Road to " + n.targetName + " {}", "",
+                        "villages_rebuilt:surveyors_stake"});
+                case PlanNotices.KIND -> out.add(new String[] {"notice:take:" + n.id, PlanNotices.reply(n.plan),
+                        PlanNotices.cantTake(p, n), PlanNotices.icon(n.plan)});
                 default -> {
                 }
             }
         }
+        return hidden;
     }
 
     static void replies(ServerLevel level, Mob mob, ServerPlayer p, List<String[]> out) {
@@ -438,7 +499,7 @@ final class Notices {
         BlockPos main = bell == null ? null : Crimes.main(level, bell);
         if (main != null) {
             for (Notice n : of(level, main)) {
-                if (n.kind.equals("wanted") && receives(mob, n)) {
+                if (n.kind.equals("wanted") && receives(mob, n) && allowed(level, main, p, n)) {
                     Item it = item(n.item);
                     int have = it == null ? 0 : p.getInventory().countItem(it);
                     if (have > 0) {
@@ -478,9 +539,15 @@ final class Notices {
         String vk = (String) f[0];
         Notice n = (Notice) f[1];
         ServerLevel level = p.serverLevel();
+        BlockPos here = Crimes.bell(level, mob.blockPosition(), 96);
+        if ((parts[1].equals("give") || parts[1].equals("take")) && here != null && !allowed(level, Crimes.main(level, here), p, n)) {
+            return "~Once the village knows you better, perhaps.";
+        }
         return switch (parts[1]) {
             case "give" -> give(level, p, mob, vk, n);
-            case "take" -> n.kind.equals("mail") ? Mail.take(level, p, mob, vk, n)
+            case "take" -> n.kind.equals(PlanNotices.KIND) ? PlanNotices.take(level, p, mob, vk, n, bellOf(level, mob))
+                    : n.kind.equals(Surveys.KIND) ? Surveys.take(level, p, mob, vk, n, bellOf(level, mob))
+                    : n.kind.equals("mail") ? Mail.take(level, p, mob, vk, n)
                     : n.kind.equals("warning") ? Warnings.take(level, p, mob, vk, n) : take(level, p, mob, vk, n);
             case "hand" -> n.kind.equals("warning") ? Warnings.handOver(level, p, mob, vk, n) : handOver(level, p, mob, vk, n);
             case "letter" -> idAndMore.length < 2 ? null : Mail.deliver(level, p, mob, vk, n, Integer.parseInt(idAndMore[1]));
@@ -599,6 +666,10 @@ final class Notices {
             }
             int lo = Integer.parseInt(b[1]), hi = Integer.parseInt(b[2]);
             goods.add(new ItemStack(it, Math.min(it.getDefaultMaxStackSize(), lo + r.nextInt(hi - lo + 1))));
+        }
+        // and filled out with what the Supplies can spare, while they run full (a chest holds 8 lots and the manifest)
+        for (ItemStack extra : Overflow.packOut(level, main, 8 - goods.size())) {
+            goods.add(extra);
         }
         n.packed = new ArrayList<>();
         n.listed = new ArrayList<>();

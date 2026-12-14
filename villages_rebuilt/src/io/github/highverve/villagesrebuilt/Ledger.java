@@ -46,8 +46,10 @@ final class Ledger {
         return r != null && r.distSqr(bell) < 200 * 200 ? r : bell;
     }
     /** Page numbers, for coming back to a page. */
-    static final int BUILDINGS = 5, PATHWAYS = 6, PALISADES = 7, DECONSTRUCTION = 8, RECRUITS = 9, RECRUIT = 10, POLITICS = 11, LAWS = 12, TRIBUTE = 13, ROLES = 14, APPOINT = 15, VOTES = 16, PROPOSE = 17, RECORD = 18, CALENDAR = 19, EXPEDITIONS = 20, EXPEDITION = 21, REALM = 22, DETAILS = 23, SIGNAGE = 24, PAL_HISTORY = 25, TESTING = 26, SIGN_STYLE = 27, AUXILIARY = 28, WATCH = 29, VILLAGERS = 1;
+    static final int BUILDINGS = 5, PATHWAYS = 6, PALISADES = 7, DECONSTRUCTION = 8, RECRUITS = 9, RECRUIT = 10, POLITICS = 11, LAWS = 12, TRIBUTE = 13, ROLES = 14, APPOINT = 15, VOTES = 16, PROPOSE = 17, RECORD = 18, CALENDAR = 19, EXPEDITIONS = 20, EXPEDITION = 21, REALM = 22, DETAILS = 23, SIGNAGE = 24, PAL_HISTORY = 25, TESTING = 26, SIGN_STYLE = 27, AUXILIARY = 28, WATCH = 29, FOLK = 1;
     static final int NOTICES = 38;
+    /** Folk's sub-pages: the village's people, and the villages around it. */
+    static final int VILLAGERS = 39, NEIGHBOURS = 40;
     /** Call a Vote's own pages. */
     static final int PROPOSE_ALLY = 30, PROPOSE_BUILD = 31, PROPOSE_PARDON = 32, PROPOSE_NAME = 33, PROPOSE_TITLE = 34,
             PROPOSE_HOLDER = 35, PROPOSE_BANISH = 36, PAST_VOTES = 37;
@@ -384,6 +386,23 @@ final class Ledger {
             rows.addAll(travellers);
         }
 
+        // ---- folk: a summary, with the people and the neighbours a page each
+        List<Net.Row> folkHub = new ArrayList<>();
+        folkHub.add(new Net.Row("Villagers: " + people.size(), people.isEmpty() ? "Nobody lives here now"
+                : fam.size() + (fam.size() == 1 ? " family" : " families"), List.of("minecraft:totem_of_undying"), "", ""));
+        folkHub.add(new Net.Row("Guards: " + standing.size(), standing.isEmpty() ? "No standing guards"
+                : "Standing guards (the night levy are villagers)", List.of("minecraft:iron_sword"), "", ""));
+        if (!travellers.isEmpty()) {
+            folkHub.add(new Net.Row("Travellers: " + travellers.size(), "Wandering traders about the village",
+                    List.of("minecraft:lead"), "", ""));
+        }
+        List<Net.Row> nbRows = neighbourRows(level, Crimes.main(level, bell), p);
+        folkHub.add(new Net.Row("Neighbours: " + nbRows.size(), nbRows.isEmpty() ? "No villages near enough to know"
+                : "The villages around, and how they take to outsiders", List.of("minecraft:map"), "", ""));
+        if (nbRows.isEmpty()) {
+            nbRows.add(new Net.Row(Net.CENTER, "No villages near enough to know", List.of(), "", ""));
+        }
+
         // ---- building
         List<Net.Row> build = Builds.ledgerRows(level, bell);
         Settlements.Settlement ws = Settlements.wall(level, bell);
@@ -447,7 +466,7 @@ final class Ledger {
                 new Net.Page("Overview", over, overButtons).withLinks(1, NOTICES, 2, 3, 9, 11, 20, 4, 19).withCorner("goto:" + DETAILS)
                         .withIcon(Seals.icon(level, bell))
                         .withView(Signs.above(level, bell)).withTools(Testing.allowed(p) ? "goto:" + TESTING : ""),
-                new Net.Page("Folk", rows, List.of(), true).withIcon("minecraft:totem_of_undying"),
+                new Net.Page("Folk", folkHub, List.of()).withLinks(VILLAGERS, NEIGHBOURS).withIcon("minecraft:totem_of_undying"),
                 new Net.Page("Planning", planning, List.of()).withLinks(5, 6, 7, 8, SIGNAGE, AUXILIARY).withIcon("minecraft:writable_book"),
                 new Net.Page("Threats", Threats.rows(level, bell), Threats.buttons()).withIcon("minecraft:iron_sword"),
                 new Net.Page("Storehouse", store, List.of()).withIcon("minecraft:chest"),
@@ -510,8 +529,38 @@ final class Ledger {
                         .withIcon("minecraft:barrier").withFixed(1).withBack(PROPOSE),
                 new Net.Page("Past Votes", Votes.past(level, bell), List.of(), true).withIcon("minecraft:bell")
                         .withBack(VOTES),
-                new Net.Page("Notices", Notices.rows(level, mainBell, p), List.of()).withIcon("minecraft:paper"))),
+                new Net.Page("Notices", Notices.rows(level, mainBell, p), List.of()).withIcon("minecraft:paper"),
+                new Net.Page("Villagers", rows, List.of(), true).withIcon("minecraft:totem_of_undying").withBack(FOLK),
+                new Net.Page("Neighbours", nbRows, List.of()).withIcon("minecraft:map").withBack(FOLK))),
                 page));
+    }
+
+    /** The villages around: how far and which way, how they take to outsiders, and whether a road joins them. */
+    private static List<Net.Row> neighbourRows(ServerLevel level, BlockPos main, ServerPlayer p) {
+        List<Net.Row> out = new ArrayList<>();
+        boolean roads = RoadWeaverRoads.roads(level);
+        BlockPos home = roads ? RoadWeaverRoads.endpoint(level, main) : null;
+        for (Neighbours.Near nb : Neighbours.nearest(level, main, Neighbours.startAt(level, main),
+                Math.max(3, LifeSettings.get().neighbourVillages))) {
+            String rule;
+            BlockPos theirs = nb.at() != null && level.hasChunkAt(nb.at()) ? Crimes.bell(level, nb.at(), 96) : null;
+            if (!LifeSettings.get().outsiderLaw) {
+                rule = "";
+            } else if (theirs != null) {
+                rule = " · " + Tolls.describe(level, theirs);
+            } else {
+                int r = Tolls.drawn(level, nb.start());
+                rule = " · " + (r == Tolls.CLOSED ? "Closed" : r == Tolls.FEE ? "Toll" : "Open");
+            }
+            String road = "";
+            if (home != null) {
+                BlockPos there = RoadWeaverRoads.endpoint(level, nb.start().getMiddleBlockPosition(main.getY()));
+                road = there != null && RoadWeaverRoads.connected(level, home, there) ? " · a road joins us" : "";
+            }
+            out.add(new Net.Row(nb.name(), "~" + (nb.dist() / 50 * 50) + " blocks " + nb.dir() + rule + road,
+                    List.of("minecraft:map"), "", ""));
+        }
+        return out;
     }
 
     /** How big the place has grown, by its people (villagers and guards): Hamlet, Village, then Town. */
@@ -730,6 +779,11 @@ final class Ledger {
                 }
             }
             default -> {
+                if (action.startsWith("notice:drop:")) {
+                    PlanNotices.drop(p, action.substring(12));
+                    show(level, bell, p, NOTICES);
+                    return;
+                }
                 if (action.equals("threat:log")) {
                     Threats.showLog(p, level, bell);
                     return;

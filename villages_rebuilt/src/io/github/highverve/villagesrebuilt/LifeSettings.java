@@ -205,6 +205,8 @@ public final class LifeSettings {
     public int emptyDays = 1;
     /** A spare bed for the night from the Elder (not for residents): its price in emeralds. */
     public int bedRentPrice = 2;
+    /** Villages put up lights on posts in their dark corners (see Lights). */
+    public boolean villageLights = true;
     /** Selling back: sellMinPercent of the price at 0 Standing or below, up to sellMaxPercent at sellFullStanding. */
     public int sellMinPercent = 60;
     public int sellMaxPercent = 90;
@@ -218,6 +220,8 @@ public final class LifeSettings {
      * Owning a house there is what makes you a resident.
      */
     public int houseStanding = 20;
+    /** Standing a village wants before you take on its notices: restock and mail, then carrying to other villages. */
+    public int noticeStanding = 20, noticeTravelStanding = 30;
     /** Gifts a day, per villager, that win regard: +1 each. */
     public int giftRegardPerDay = 3;
 
@@ -398,7 +402,8 @@ public final class LifeSettings {
     /** Regard a title given (or taken) is worth with its holder, and with their family and friends. */
     public int titleRegard = 8, titleRegardKin = 2;
     public int hammerHelpRegard = 8;
-    public int hammerHelpStanding = 1;
+    /** The most standing helping with the hammer earns: a whole building (by its size), or palisade and paths in a day. */
+    public int hammerHelpStanding = 3;
     /** A walled village outgrowing its palisade walls in more land: lobes this big, at most this many. */
     public int palisadeLobeRadius = 24;
     public int palisadeLobes = 8;
@@ -458,6 +463,16 @@ public final class LifeSettings {
     public int hammerUses = 256;
     /** Emeralds the elder asks for a Village Hammer. */
     public int hammerPrice = 8;
+    /** Plans notices: work on the village itself (palisades, paths, lights, clearing, a new building), with a tool to do it. */
+    public boolean planNotices = true;
+    /** With RoadWeaver: villages post notices to survey a road to a neighbour they have none to. */
+    public boolean roadSurveys = true;
+    /** Outsider Acceptance: some villages ask a toll of outsiders (see Tolls). */
+    public boolean outsiderLaw = true;
+    /** The standing at which a village waives its toll for you. */
+    public int tollWaiveStanding = 50;
+    /** The standing a player needs in a village to buy its tools from the Elder (and to use an Auxiliary Builder there). */
+    public int toolStanding = 30;
     /** Ticks between blocks for each crew raising palisades or taking things down. */
     public int workInterval = 15;
 

@@ -154,6 +154,7 @@ public final class VillagesRebuilt {
         bus.addListener(EventPriority.HIGHEST, false, PlayerInteractEvent.RightClickBlock.class, Auxiliary::onRightClickBlock);
         bus.addListener(EventPriority.HIGH, false, PlayerInteractEvent.RightClickItem.class, Auxiliary::onRightClickItem);
         bus.addListener(EventPriority.HIGH, false, PlayerInteractEvent.RightClickItem.class, Builds::onUseStakeAir);
+        bus.addListener(EventPriority.HIGH, false, PlayerInteractEvent.RightClickItem.class, Surveys::onUse);
         bus.addListener(EventPriority.HIGHEST, false, PlayerInteractEvent.RightClickBlock.class, Paths::onRightClickBlock);
         bus.addListener(EventPriority.HIGHEST, false, PlayerInteractEvent.RightClickBlock.class, Palisades::onRightClickBlock);
         bus.addListener(EventPriority.HIGHEST, false, PlayerInteractEvent.RightClickBlock.class, Works::onRightClickBlock);
@@ -279,6 +280,7 @@ public final class VillagesRebuilt {
             timed("Works.tick", () -> Works.tick(e.getServer()));
             timed("Threats.tick", () -> Threats.tick(e.getServer()));
             timed("Hordes.tick", () -> Hordes.tick(e.getServer()));
+            timed("Tolls.tick", () -> Tolls.tick(e.getServer()));
             timed("Orders.tick", () -> Orders.tick(e.getServer()));
             timed("Gifts.tick", () -> Gifts.tick(e.getServer()));
             timed("Guards.tick", () -> Guards.tick(e.getServer()));
@@ -311,6 +313,7 @@ public final class VillagesRebuilt {
             timed("Calendar.tick", () -> Calendar.tick(e.getServer()));
             timed("Trespass.tick", () -> Trespass.tick(e.getServer()));
             timed("Rentals.tick", () -> Rentals.tick(e.getServer()));
+            timed("Lights.tick", () -> Lights.tick(e.getServer()));
             timed("Service.tick", () -> Service.tick(e.getServer()));
             timed("Appearance.tick", () -> Appearance.tick(e.getServer()));
             timed("Social.tick", () -> Social.tick(e.getServer()));

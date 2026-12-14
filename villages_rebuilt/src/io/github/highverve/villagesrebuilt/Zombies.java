@@ -22,6 +22,11 @@ final class Zombies {
 
     /** On a zombie villager: the villager they were (UUID), and the day they turned. */
     static final String WAS = "villages_rebuilt:was", TURNED_DAY = "villages_rebuilt:turned";
+    /** On a zombie villager that was a standing guard: cured, they take up arms again. */
+    static final String WAS_GUARD = "villages_rebuilt:was_guard";
+    /** Cured guards waiting a tick (to be in the world) to take up arms again. */
+    private static final List<UUID> REARM = new java.util.ArrayList<>();
+    private static final java.util.Map<UUID, ServerLevel> REARM_IN = new java.util.HashMap<>();
 
     /** A cured villager's story: the day they turned (-1 not known), the day they were cured, who cured them, in jail. */
     static final class Cure {
@@ -32,7 +37,9 @@ final class Zombies {
 
     // ---------------------------------------------------------------- a villager killed by a zombie may turn instead
 
-    private record Wait(UUID id, Runnable run) {
+    /** A death waited on: who, what it means, and where (a guard's turning may come with no event to say so). */
+    private record Wait(UUID id, Runnable run, ServerLevel level, net.minecraft.world.phys.Vec3 at, String name, boolean named,
+            boolean guard) {
     }
 
     private static final List<Wait> WAITING = new java.util.ArrayList<>();
@@ -43,14 +50,17 @@ final class Zombies {
      * (Not on Easy or Peaceful, where they never turn.)
      */
     static boolean mayTurn(net.neoforged.neoforge.event.entity.living.LivingDeathEvent e) {
-        return e.getEntity() instanceof Villager && e.getSource().getEntity() instanceof net.minecraft.world.entity.monster.Zombie
+        // villagers, and guards (Guard Villagers turns them into zombie villagers too)
+        return (e.getEntity() instanceof Villager || GuardCompat.isGuard(e.getEntity()))
+                && e.getSource().getEntity() instanceof net.minecraft.world.entity.monster.Zombie
                 && e.getEntity().level().getDifficulty().getId() >= 2;
     }
 
     /** What a death means (a funeral, a title falling vacant...): now, or for one who may turn, once it's clear they didn't. */
     static void unlessTurned(net.neoforged.neoforge.event.entity.living.LivingDeathEvent e, Runnable r) {
-        if (mayTurn(e)) {
-            WAITING.add(new Wait(e.getEntity().getUUID(), r));
+        if (mayTurn(e) && e.getEntity().level() instanceof ServerLevel lv) {
+            WAITING.add(new Wait(e.getEntity().getUUID(), r, lv, e.getEntity().position(), e.getEntity().getName().getString(),
+                    e.getEntity().hasCustomName(), GuardCompat.isGuard(e.getEntity())));
         } else {
             r.run();
         }
@@ -64,6 +74,7 @@ final class Zombies {
 
     /** End of each tick: the deaths waited on are dealt with, unless the villager turned. */
     static void tick() {
+        rearm();
         if (WAITING.isEmpty()) {
             TURNED.clear();
             return;
@@ -74,6 +85,11 @@ final class Zombies {
             if (TURNED.contains(w.id())) {
                 continue;
             }
+            ZombieVillager z = fresh(w);
+            if (z != null) {
+                turned(w.level(), w.id(), z, w.name(), w.named(), w.at(), w.guard()); // a guard turned: no event says so
+                continue;
+            }
             try {
                 w.run().run();
             } catch (RuntimeException ex) {
@@ -81,6 +97,87 @@ final class Zombies {
             }
         }
         TURNED.clear();
+    }
+
+    /** A zombie villager that came into being just now where this one died: what they turned into. */
+    private static ZombieVillager fresh(Wait w) {
+        for (ZombieVillager z : w.level().getEntitiesOfClass(ZombieVillager.class,
+                new net.minecraft.world.phys.AABB(w.at(), w.at()).inflate(2), z -> z.tickCount <= 3 && !z.getPersistentData().contains(WAS))) {
+            return z;
+        }
+        return null;
+    }
+
+    /** Someone turned into a zombie villager: the zombie keeps who they were, and those near hear of it. */
+    private static void turned(ServerLevel level, UUID was, ZombieVillager z, String name, boolean named, net.minecraft.world.phys.Vec3 at,
+            boolean guard) {
+        z.getPersistentData().putString(WAS, was.toString());
+        if (guard) {
+            z.getPersistentData().putBoolean(WAS_GUARD, true);
+        }
+        z.getPersistentData().putLong(TURNED_DAY, Calendar.day(level));
+        z.setPersistenceRequired(); // they don't wander off and vanish: a cleric may yet bring them back
+        VillagesRebuilt.LOG.info("[villages_rebuilt] {} was turned into a zombie villager at {}", name,
+                net.minecraft.core.BlockPos.containing(at).toShortString());
+        if (named) {
+            for (ServerPlayer p : level.players()) {
+                if (p.distanceToSqr(at) < 64 * 64) {
+                    Works.say(p, "**" + Msg.g(name) + " has been turned into a zombie villager.** ~~If the guards catch"
+                            + " them, the village's " + Msg.CLERIC + " can cure them.~~", ChatFormatting.GOLD);
+                }
+            }
+        }
+    }
+
+    /** A cured guard's zombie gear, into their village's Armory (or at their feet if it's full or there's none). */
+    private static void stowGear(ServerLevel level, ZombieVillager z) {
+        net.minecraft.core.BlockPos near = Crimes.bell(level, z.blockPosition(), 96);
+        Storehouse.Box box = near == null ? null : Armory.box(level, Crimes.main(level, near));
+        for (net.minecraft.world.entity.EquipmentSlot slot : net.minecraft.world.entity.EquipmentSlot.values()) {
+            net.minecraft.world.item.ItemStack s = z.getItemBySlot(slot);
+            if (s.isEmpty() || dropped(level, z, s)) {
+                continue; // nothing there, or Minecraft has dropped it already
+            }
+            net.minecraft.world.item.ItemStack c = s.copy();
+            z.setItemSlot(slot, net.minecraft.world.item.ItemStack.EMPTY);
+            if (box != null && box.canAddItem(c)) {
+                box.addItem(c);
+            } else {
+                z.spawnAtLocation(c);
+            }
+        }
+    }
+
+    /** Is this stack lying where the zombie stands, dropped just now? */
+    private static boolean dropped(ServerLevel level, ZombieVillager z, net.minecraft.world.item.ItemStack s) {
+        for (net.minecraft.world.entity.item.ItemEntity ie : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                z.getBoundingBox().inflate(2), ie -> ie.getAge() <= 1)) {
+            if (net.minecraft.world.item.ItemStack.isSameItemSameComponents(ie.getItem(), s)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Cured guards back to their post: a guard again, with the Armory's best weapon (and its armour, in time). */
+    private static void rearm() {
+        if (REARM.isEmpty()) {
+            return;
+        }
+        List<UUID> now = new java.util.ArrayList<>(REARM);
+        REARM.clear();
+        for (UUID id : now) {
+            ServerLevel level = REARM_IN.remove(id);
+            if (level == null || !(level.getEntity(id) instanceof Villager v) || !v.isAlive()) {
+                continue;
+            }
+            net.minecraft.core.BlockPos near = Crimes.bell(level, v.blockPosition(), 96);
+            net.minecraft.world.item.ItemStack weapon = near == null ? net.minecraft.world.item.ItemStack.EMPTY
+                    : Armory.takeWeapon(level, Crimes.main(level, near));
+            String name = v.getName().getString();
+            Guards.convert(v, weapon, List.of(), null);
+            VillagesRebuilt.LOG.info("[villages_rebuilt] {} was cured and is a guard again", name);
+        }
     }
 
     /** A former villager of some village (not one that was always a zombie). */
@@ -100,22 +197,10 @@ final class Zombies {
         if (!(e.getEntity().level() instanceof ServerLevel level)) {
             return;
         }
-        if (e.getEntity() instanceof Villager v && e.getOutcome() instanceof ZombieVillager z) {
+        if ((e.getEntity() instanceof Villager || GuardCompat.isGuard(e.getEntity())) && e.getOutcome() instanceof ZombieVillager z) {
+            var v = e.getEntity();
             TURNED.add(v.getUUID()); // not a death after all
-            z.getPersistentData().putString(WAS, v.getUUID().toString());
-            z.getPersistentData().putLong(TURNED_DAY, Calendar.day(level));
-            z.setPersistenceRequired(); // they don't wander off and vanish: a cleric may yet bring them back
-            String name = v.getName().getString();
-            VillagesRebuilt.LOG.info("[villages_rebuilt] {} was turned into a zombie villager at {}", name,
-                    v.blockPosition().toShortString());
-            if (v.hasCustomName()) {
-                for (ServerPlayer p : level.players()) {
-                    if (p.distanceToSqr(v) < 64 * 64) {
-                        Works.say(p, "**" + Msg.g(name) + " has been turned into a zombie villager.** ~~If the guards catch"
-                                + " them, the village's " + Msg.CLERIC + " can cure them.~~", ChatFormatting.GOLD);
-                    }
-                }
-            }
+            turned(level, v.getUUID(), z, v.getName().getString(), v.hasCustomName(), v.position(), GuardCompat.isGuard(v));
         } else if (e.getEntity() instanceof ZombieVillager z && e.getOutcome() instanceof Villager v) {
             v.getPersistentData().remove(WAS);
             Cure c = new Cure();
@@ -125,6 +210,12 @@ final class Zombies {
             c.jail = by != null;
             c.by = by == null ? "" : by;
             LifeState.data.cures.put(v.getUUID().toString(), c);
+            Events.notDead(level, v.getName().getString()); // a funeral held for them already (from before this was caught)
+            if (z.getPersistentData().getBoolean(WAS_GUARD)) {
+                stowGear(level, z); // the zombie's gear goes to the Armory; cured, they take up arms again
+                REARM.add(v.getUUID());
+                REARM_IN.put(v.getUUID(), level);
+            }
             LifeState.save();
         }
     }

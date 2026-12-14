@@ -180,7 +180,8 @@ final class Stuck {
                 }
             }
         }
-        spots.sort(java.util.Comparator.comparingDouble(q -> q.distSqr(f)));
+        // nearest first, but out on the level before up or down (not up onto a roof over them)
+        spots.sort(java.util.Comparator.comparingDouble(q -> q.distSqr(f) + 6.0 * Math.abs(q.getY() - f.getY())));
         BlockPos out = null;
         for (int i = 0; i < Math.min(6, spots.size()) && out == null; i++) {
             if (room(level, spots.get(i), big, h) >= ROOM) {
@@ -601,11 +602,16 @@ final class Stuck {
                     if (Math.max(Math.abs(x), Math.abs(z)) != r) {
                         continue;
                     }
-                    BlockPos g = Builds.groundAtPublic(level, bell.getX() + x, bell.getZ() + z);
-                    BlockState under = level.getBlockState(g);
-                    if (Math.abs(g.getY() - bell.getY()) <= 4 && under.isFaceSturdy(level, g, Direction.UP)
-                            && under.getFluidState().isEmpty() && !solid(level, g.above()) && !solid(level, g.above(2))) {
-                        spot = g.above();
+                    // the ground at the bell's own level (not the top of the column: a roofed bell's roof is that)
+                    for (int dy : new int[] {0, -1, 1, -2, 2, -3, 3}) {
+                        BlockPos g = new BlockPos(bell.getX() + x, bell.getY() + dy - 1, bell.getZ() + z);
+                        BlockState under = level.getBlockState(g);
+                        if (under.isFaceSturdy(level, g, Direction.UP) && under.getFluidState().isEmpty()
+                                && !solid(level, g.above()) && !solid(level, g.above(2))
+                                && level.getFluidState(g.above()).isEmpty()) {
+                            spot = g.above();
+                            break;
+                        }
                     }
                 }
             }

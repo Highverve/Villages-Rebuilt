@@ -53,7 +53,16 @@ final class Hordes {
     static void clear() {
         ACTIVE.clear();
         RUNG.clear();
+        Tolls.clear();
+        SHUTTING.clear();
+        PEALS.clear();
     }
+
+    /** Bells still to strike at the start of a horde night: village key → strokes left. */
+    private static final Map<String, Integer> PEALS = new HashMap<>();
+
+    /** Villagers on their way to shut a door left open: villager → {door x, y, z, inside x, y, z, give-up tick}. */
+    private static final Map<java.util.UUID, long[]> SHUTTING = new HashMap<>();
 
     /** Between dusk and dawn (overworld time). */
     private static boolean night(MinecraftServer srv) {
@@ -64,6 +73,12 @@ final class Hordes {
     /** Which night it is: the day it began on. */
     private static long nightOf(MinecraftServer srv) {
         return srv.overworld().getDayTime() / 24000L;
+    }
+
+    /** Did the horde bell ring here within the last few nights (since the server started)? */
+    static boolean rungSince(ServerLevel level, BlockPos bell, int nights) {
+        Long n = RUNG.get(Builds.vkey(level, Crimes.main(level, bell)));
+        return n != null && level.getServer().overworld().getDayTime() / 24000L - n <= nights;
     }
 
     /** Is a horde night on in this village (its doors barricaded)? */
@@ -107,10 +122,18 @@ final class Hordes {
                 }
                 ACTIVE.clear();
             }
+            SHUTTING.clear();
+            PEALS.clear();
             return;
         }
         if (t % 10 == 0) {
             hold(srv);
+        }
+        if (t % 20 == 0) {
+            shutDoors(srv, t);
+        }
+        if (t % 30 == 0 && !PEALS.isEmpty()) {
+            peal(srv);
         }
         if (t % 200 != 0) {
             return;
@@ -131,7 +154,7 @@ final class Hordes {
                 continue;
             }
             if (ACTIVE.containsKey(vk)) {
-                indoors(level, main, area(level, main)); // stragglers keep hearing it
+                stragglers(level, main, area(level, main)); // those still outdoors keep hearing it
                 continue;
             }
             Long rung = RUNG.get(vk);
@@ -145,6 +168,7 @@ final class Hordes {
             }
             RUNG.put(vk, nightNo);
             ACTIVE.put(vk, main);
+            Lights.horde(level, main, nightNo);
             sound(level, main, r, n);
         }
     }
@@ -172,10 +196,8 @@ final class Hordes {
         announce(level, main, sighted + bell + " to barricade all doors until dawn.");
         VillagesRebuilt.LOG.info("[villages_rebuilt] horde night at {}: {} monsters within {} blocks",
                 Standing.placeName(level, main), n, r);
-        BlockState st = level.getBlockState(main);
-        if (st.getBlock() instanceof BellBlock b) {
-            b.attemptToRing(level, main, st.getValue(BellBlock.FACING));
-        }
+        ring(level, main);
+        PEALS.put(Builds.vkey(level, main), 2);
         indoors(level, main, r);
         barricade(level, main, r);
     }
@@ -187,6 +209,54 @@ final class Hordes {
                 v -> v.isAlive() && !v.isSleeping())) {
             v.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
             v.getBrain().setMemory(MemoryModuleType.HEARD_BELL_TIME, now);
+        }
+    }
+
+    /**
+     * Villagers still outdoors after the alarm are sent in again. Those already inside are left alone: hearing the bell
+     * over and over sends a villager hiding in whichever house is nearest, so they would run from house to house.
+     */
+    private static void stragglers(ServerLevel level, BlockPos main, int r) {
+        long now = level.getGameTime();
+        for (Villager v : level.getEntitiesOfClass(Villager.class, new AABB(main).inflate(r + 16, 32, r + 16),
+                v -> v.isAlive() && !v.isSleeping() && !Jails.prisoner(v))) {
+            if (!level.canSeeSky(v.blockPosition().above()) || v.getBrain().hasMemoryValue(MemoryModuleType.HEARD_BELL_TIME)) {
+                continue; // inside, or still hiding from the last call
+            }
+            v.getBrain().setMemory(MemoryModuleType.HEARD_BELL_TIME, now);
+        }
+    }
+
+    /** Strikes the village bell (the main one, or the nearest real bell to it). */
+    private static void ring(ServerLevel level, BlockPos main) {
+        BlockPos at = main;
+        if (!(level.getBlockState(at).getBlock() instanceof BellBlock)) {
+            at = Crimes.bell(level, main, 24);
+        }
+        if (at == null || !level.hasChunkAt(at)) {
+            return;
+        }
+        BlockState st = level.getBlockState(at);
+        if (st.getBlock() instanceof BellBlock b) {
+            b.attemptToRing(level, at, st.getValue(BellBlock.FACING));
+        }
+    }
+
+    /** The rest of the alarm peal: a stroke every second and a half. */
+    private static void peal(MinecraftServer srv) {
+        java.util.Iterator<Map.Entry<String, Integer>> it = PEALS.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<String, Integer> en = it.next();
+            ServerLevel level = levelOf(srv, en.getKey());
+            BlockPos main = ACTIVE.get(en.getKey());
+            if (level != null && main != null) {
+                ring(level, main);
+            }
+            if (en.getValue() <= 1 || main == null) {
+                it.remove();
+            } else {
+                en.setValue(en.getValue() - 1);
+            }
         }
     }
 
@@ -222,6 +292,88 @@ final class Hordes {
             level.playSound(null, q, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 1f, 0.6f);
             level.sendParticles(planks, q.getX() + 0.5, q.getY() + 1.0, q.getZ() + 0.5, 10, 0.3, 0.5, 0.3, 0.05);
         }
+    }
+
+    /**
+     * Doors left open on a horde night (a guard or a player walked through): a villager at home checks every 10-15
+     * seconds, and if a door of the house stands open, walks over and shuts it, staying inside.
+     */
+    private static void shutDoors(MinecraftServer srv, int t) {
+        if (ACTIVE.isEmpty()) {
+            SHUTTING.clear();
+            return;
+        }
+        for (Map.Entry<String, BlockPos> en : ACTIVE.entrySet()) {
+            ServerLevel level = levelOf(srv, en.getKey());
+            if (level == null || !level.hasChunkAt(en.getValue())) {
+                continue;
+            }
+            int r = area(level, en.getValue());
+            for (Villager v : level.getEntitiesOfClass(Villager.class, new AABB(en.getValue()).inflate(r + 16, 32, r + 16),
+                    v -> v.isAlive() && !v.isBaby() && !Jails.prisoner(v))) {
+                long[] go = SHUTTING.get(v.getUUID());
+                if (go != null) {
+                    BlockPos door = new BlockPos((int) go[0], (int) go[1], (int) go[2]);
+                    BlockPos in = new BlockPos((int) go[3], (int) go[4], (int) go[5]);
+                    BlockState s = level.getBlockState(door);
+                    if (!(s.getBlock() instanceof DoorBlock d) || !s.getValue(DoorBlock.OPEN) || t > go[6]) {
+                        SHUTTING.remove(v.getUUID()); // shut already, gone, or out of reach
+                    } else if (v.position().distanceToSqr(in.getX() + 0.5, in.getY(), in.getZ() + 0.5) <= 2.6) {
+                        d.setOpen(null, level, s, door, false);
+                        v.getLookControl().setLookAt(door.getX() + 0.5, door.getY() + 1, door.getZ() + 0.5);
+                        SHUTTING.remove(v.getUUID()); // and back to bed, as its schedule says
+                    } else {
+                        v.getBrain().setMemory(MemoryModuleType.WALK_TARGET,
+                                new net.minecraft.world.entity.ai.memory.WalkTarget(in, 0.6f, 0));
+                    }
+                    continue;
+                }
+                // each villager looks every 12 seconds or so, at its own moment (10-15s apart, as their ids fall)
+                int every = 200 + Math.floorMod(v.getUUID().hashCode(), 5) * 20;
+                if (Math.floorMod(t + v.getId() * 20, every) >= 20) {
+                    continue;
+                }
+                BlockPos at = v.blockPosition();
+                if (level.canSeeSky(at.above())) {
+                    continue; // outdoors: not at home
+                }
+                GlobalPos home = v.getBrain().getMemory(MemoryModuleType.HOME).orElse(null);
+                if (home == null || !home.dimension().equals(level.dimension()) || home.pos().distManhattan(at) > 12) {
+                    continue;
+                }
+                BlockPos bed = home.pos();
+                BlockPos best = null, bestIn = null;
+                for (BlockPos q : BlockPos.betweenClosed(bed.offset(-7, -3, -7), bed.offset(7, 3, 7))) {
+                    BlockState s = level.getBlockState(q);
+                    if (!(s.getBlock() instanceof DoorBlock d) || !d.type().canOpenByHand() || !s.getValue(DoorBlock.OPEN)
+                            || s.getValue(DoorBlock.HALF) != DoubleBlockHalf.LOWER) {
+                        continue;
+                    }
+                    BlockPos in = inside(level, q, s);
+                    if (in != null && (best == null || q.distSqr(bed) < best.distSqr(bed))) { // the door nearest its own bed
+                        best = q.immutable();
+                        bestIn = in;
+                    }
+                }
+                if (best != null) {
+                    if (v.isSleeping()) {
+                        v.stopSleeping(); // woken by the draught: up to shut it
+                    }
+                    SHUTTING.put(v.getUUID(), new long[] {best.getX(), best.getY(), best.getZ(), bestIn.getX(), bestIn.getY(),
+                            bestIn.getZ(), t + 200});
+                    v.getBrain().setMemory(MemoryModuleType.WALK_TARGET,
+                            new net.minecraft.world.entity.ai.memory.WalkTarget(bestIn, 0.6f, 0));
+                }
+            }
+        }
+    }
+
+    /** The spot just inside a door (the side under a roof, the other open to the sky); null if neither or both are. */
+    private static BlockPos inside(ServerLevel level, BlockPos door, BlockState s) {
+        net.minecraft.core.Direction f = s.getValue(DoorBlock.FACING);
+        BlockPos a = door.relative(f), b = door.relative(f.getOpposite());
+        boolean aIn = !level.canSeeSky(a.above()), bIn = !level.canSeeSky(b.above());
+        return aIn == bIn ? null : aIn ? a : b;
     }
 
     /** Door-breakers near a barricaded village: they batter and the cracks show, but the door never gives. */

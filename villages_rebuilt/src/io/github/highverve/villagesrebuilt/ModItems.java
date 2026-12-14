@@ -44,6 +44,8 @@ public final class ModItems {
             new Item.Properties().stacksTo(1));
     public static final DeferredItem<Item> BUILDERS_STAKE = ITEMS.registerSimpleItem("builders_stake",
             new Item.Properties().stacksTo(1));
+    public static final DeferredItem<Item> SURVEYORS_STAKE = ITEMS.registerSimpleItem("surveyors_stake",
+            new Item.Properties().stacksTo(1));
 
     public static final DeferredItem<Item> AUX_MARKER = ITEMS.registerSimpleItem("aux_marker",
             new Item.Properties().stacksTo(1));

@@ -40,10 +40,11 @@ final class Testing {
         int st = Crimes.villageRegard(level, Crimes.main(level, bell), p);
         out.add(Net.divider("Standing"));
         out.add(new Net.Row("Standing: " + st + " · " + Standing.title(level, bell, p).text(),
-                folk(level, bell).isEmpty() ? "Nobody lives near the bell now: ranks stay as they are"
-                        : "Every grown villager near the bell", List.of(), "+10", "cre:st:10"));
-        out.add(new Net.Row("Lower standing", "", List.of(), "-10", "cre:st:-10"));
-        out.add(new Net.Row("Reset regard", "Every villager's regard for you back to 0", List.of(), "Reset", "cre:st:0"));
+                "Your standing with the village itself", List.of(), "+5", "cre:st:5"));
+        out.add(new Net.Row("Lower standing", "", List.of(), "-5", "cre:st:-5"));
+        out.add(new Net.Row("Reset standing", "Back to 0 here", List.of(), "Reset", "cre:st:z"));
+        out.add(new Net.Row("Reset regard", "Every villager's regard for you back to 0 (standing unchanged)", List.of(), "Reset",
+                "cre:st:0"));
         int rank = Rank.of(level, bell, p);
         out.add(Net.divider("Rank"));
         for (int r = Rank.STRANGER; r <= Rank.ELDER; r++) {
@@ -88,19 +89,17 @@ final class Testing {
         UUID id = p.getUUID();
         switch (a[1]) {
             case "st" -> {
-                int d = Integer.parseInt(a[2]);
-                if (folk(level, bell).isEmpty()) {
-                    Works.say(p, "Nobody lives near this bell to think better or worse of you.", ChatFormatting.RED);
-                    return Ledger.TESTING;
-                }
-                if (d == 0) {
-                    standTo(level, bell, p, 0);
-                    return Ledger.TESTING;
-                }
-                for (net.minecraft.world.entity.Mob v : folk(level, bell)) {
-                    int own = Regard.own(v, id);
-                    int other = Regard.get(v, p) - own; // vanilla reputation's share
-                    Regard.set(v, id, d == 0 ? -other : own + d);
+                BlockPos main = Crimes.main(level, bell);
+                if (a[2].equals("z")) {
+                    Standing.set(level, main, id, 0); // standing (its own number since the split)
+                } else if (a[2].equals("0")) {
+                    if (folk(level, bell).isEmpty()) {
+                        Works.say(p, "Nobody lives near this bell to think better or worse of you.", ChatFormatting.RED);
+                        return Ledger.TESTING;
+                    }
+                    standTo(level, bell, p, 0); // regard
+                } else {
+                    Standing.set(level, main, id, Standing.get(level, main, p) + Integer.parseInt(a[2]));
                 }
                 LifeState.save();
                 return Ledger.TESTING;

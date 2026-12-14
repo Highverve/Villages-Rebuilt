@@ -184,6 +184,25 @@ final class Events {
         }
     }
 
+    /** Someone mourned is back (cured): their funeral to come is called off, and they're off the memorial. */
+    static void notDead(ServerLevel level, String name) {
+        String dim = level.dimension().location().toString();
+        for (VEvent e : all()) {
+            if (e.done || !e.kind.equals("funeral") || !e.dim.equals(dim)) {
+                continue;
+            }
+            List<String> who = new ArrayList<>(java.util.Arrays.asList(e.who.split(", ")));
+            if (who.remove(name)) {
+                e.who = String.join(", ", who);
+                e.done = who.isEmpty();
+            }
+        }
+        if (LifeState.data.memorial != null) {
+            long day = level.getDayTime() / 24000L;
+            LifeState.data.memorial.removeIf(m -> m.dim.equals(dim) && m.name.equals(name) && day - m.day <= 5);
+        }
+    }
+
     /** What the client side may read (another thread): the gatherings going on right now. */
     private static volatile List<Gathering> SNAP = List.of();
 

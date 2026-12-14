@@ -304,6 +304,11 @@ final class Paths {
             return;
         }
         var t = tag(held);
+        String no = PlanNotices.refuse(level, p, held);
+        if (no != null) {
+            say(p, no, ChatFormatting.RED);
+            return;
+        }
         String vk = t.getString("vk");
         BlockPos bell;
         if (vk.isEmpty()) {
@@ -342,6 +347,11 @@ final class Paths {
                     x.remove("ux");
                     x.remove("uz");
                 });
+                if (n > 0 && PlanNotices.isPlan(held) && !Works.wear(level, p, held, n)) {
+                    say(p, "Marked [[" + n + "]] blocks to take up; that's the last of the [[Plans]] work.", ChatFormatting.GOLD);
+                    LifeState.save();
+                    return;
+                }
                 say(p, n == 0 ? "There's no path there to take up." : "Marked [[" + n + "]]" + (n == 1 ? " block" : " blocks")
                         + " to take up.", n == 0 ? ChatFormatting.GRAY : ChatFormatting.GOLD);
                 LifeState.save();
@@ -362,6 +372,7 @@ final class Paths {
                 int used = s.total;
                 held.setDamageValue(held.getDamageValue() + used);
                 if (held.getDamageValue() >= held.getMaxDamage()) {
+                    PlanNotices.usedUp(level, p, held);
                     held.shrink(1);
                     level.playSound(null, p.blockPosition(), SoundEvents.ITEM_BREAK, SoundSource.PLAYERS, 0.8f, 1f);
                     say(p, "Marked [[" + used + "]] blocks; the [[Pathway Spade]] is !!worn out!!.", ChatFormatting.GOLD);
@@ -1117,25 +1128,13 @@ final class Paths {
 
     // ---------------------------------------------------------------- trades
 
-    /** The elder and masons sell Pathway Spades: offered to the player who talks trade with them. */
+    /** Masons once sold Pathway Spades too: that offer comes off (the Elder sells them, from the talk box's Wares). */
     static void onInteract(PlayerInteractEvent.EntityInteract e) {
-        if (e.isCanceled() || !LifeSettings.get().pathways || e.getLevel().isClientSide()
-                || !(e.getTarget() instanceof Villager v) || e.getHand() != InteractionHand.MAIN_HAND || v.isBaby()) {
+        if (e.isCanceled() || e.getLevel().isClientSide() || !(e.getTarget() instanceof Villager v)
+                || e.getHand() != InteractionHand.MAIN_HAND) {
             return;
         }
-        VillagerProfession prof = v.getVillagerData().getProfession();
-        if (prof == VillagerProfession.NONE || prof == VillagerProfession.NITWIT
-                || prof != VillagerProfession.MASON && Elder.elderOf(v) == null) {
-            return;
-        }
-        var offers = v.getOffers();
-        for (MerchantOffer o : offers) {
-            if (isTool(o.getResult())) {
-                return;
-            }
-        }
-        offers.add(new MerchantOffer(new ItemCost(Items.EMERALD, Math.max(1, LifeSettings.get().pathToolPrice)),
-                tool((ServerLevel) e.getLevel(), false, null), 3, 5, 0.05f));
+        v.getOffers().removeIf(o -> isTool(o.getResult()));
     }
 
     // ---------------------------------------------------------------- the Ledger's Pathways page

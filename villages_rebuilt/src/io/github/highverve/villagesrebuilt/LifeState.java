@@ -134,6 +134,10 @@ final class LifeState {
         java.util.List<Notices.Carried> carried = new java.util.ArrayList<>();
         /** Each player's standing in each village (by village key, then player). */
         java.util.Map<String, java.util.Map<String, Standing.St>> standing = new java.util.HashMap<>();
+        /** Each village's lights on posts (see Lights). */
+        java.util.Map<String, Lights.Book> lights = new java.util.HashMap<>();
+        /** Roads surveyed (village key ">" RoadWeaver's x,z of the other end): not posted again. */
+        java.util.List<String> surveyed = new java.util.ArrayList<>();
         /** The data-file ids of the traders who died. */
         java.util.List<String> formerTraderKeys = new java.util.ArrayList<>();
         java.util.List<String> formerTraders = new java.util.ArrayList<>();

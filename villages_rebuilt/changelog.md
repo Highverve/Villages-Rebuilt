@@ -1,5 +1,31 @@
 # Villages: Rebuilt changelog
 
+## Unreleased
+- **Village lights:** once its palisade is finished (or from its second day, with none), a village's builders put up 5-10 lights on posts in its darkest open corners, off its paths, doors and fields and at least 12 blocks apart, so monsters don't spawn inside. Each is a post of the village's own most common fence or wall with its most common torch or lantern on top (a torch if it has none). These first ones are free.
+- A new vote, **More Lights** (Votes > Construct a Building), adds 2-5 more, paid from Supplies: a post (or a plank) and a torch or lantern (or a coal) each. Villagers call it themselves after two horde nights in four days, every few days at most.
+- Setting: Village Lights (on by default).
+- Helping with the Village Hammer earns standing: for a building, up to 3 by its size (1 per 100 blocks) times your share of it, shown when it's finished; for palisade columns and paths, 1 per 100 blocks, up to 3 a day. (Setting: Helping Standing, now the most it can earn.)
+- Notices want standing: 20 to fill Restock notices or carry the village's mail, 30 to carry its chests and messages to other villages (settings: Notices At, Deliveries At). The Notices page says what each needs, and the Elder says so when you're not there yet.
+- **Plans notices:** work on the village itself, from standing 20. Take one from the Elder (Affairs > Notices) and get the tool for it: a Palisade Framer (12-24 columns to mark or take down), a Pathway Spade (24-48 path blocks), a Deconstruction Marker (16-32 blocks), a Village Light Builder (3-5 lights, once the first lights are up), or a stake for the village's next building (and a Village Hammer to help raise it). A used-up tool, or the building finished, gives +1 standing. Two at once, of different kinds; a Plans tool works only for whoever took it, and the Ledger's Drop gives one up. (Setting: Plans Notices.)
+- **The Elder's Wares:** the Elder sells the village's tools and its seal from the talk box (Affairs > Wares), no longer from the trade screen; replies you can't pick are greyed with the reason. Tools need standing 30 (setting: Tools At). Stakes and the charter are bought only through Commission and Found Village now, and masons no longer sell Pathway Spades.
+- An Auxiliary Builder can be used by anyone with standing 30 in the village (jail cells still need the Planner, Marshal, an Advisor or the Elder).
+- The Deconstruction Marker leaves palisade columns and the village's lights alone.
+- Villages you founded post building Plans too, going by their own plan (a home, a farm or a workshop, whatever they'd build next).
+- A guard killed by a zombie and turned into a zombie villager is no longer mourned as dead, and anyone cured before their funeral has it called off.
+- Villagers called to the bell or a building who can't get off a ledge are helped down after 15 seconds, and found at the spot after 45.
+- The Elder's Wares call the seal "Village Seal".
+- Founders' Day fireworks: villagers under a roofed bell step out to open sky to watch.
+- Villagers and golems found back at the bell are set down at the bell's own level, no longer on the roof over a roofed bell.
+- **Road surveys (with RoadWeaver):** a village with no road to a neighbour posts a notice to survey one (standing 30, like deliveries). Take the Surveyor's Stake from the Elder, walk to the other village and set it by their bell, and RoadWeaver charts and builds the road. Pays by distance, with standing at both villages. Roads RoadWeaver already has are never asked for. (Setting: Road Surveys.)
+- A standing guard turned into a zombie villager and cured goes back to being a guard, with the Armory's best weapon; the zombie's gear goes into the Armory.
+- **Outsider law:** some villages ask a toll of outsiders (3-10 emeralds, good for the day). A guard asks on the way in, the talk box opening by itself: pay, or refuse and it's a fine (walking on a minute without paying is too). Residents and friends of the village (standing 50) go free. Most villages are open; which ones charge is settled by the world seed. The Elder can change it on the Laws page, and a villager elder brings in a toll after a horde night and lifts it once the village is doing well. (Settings: Outsider Law, No Toll At.)
+- The Folk page is now a summary, with **Villagers** and **Neighbours** pages. Neighbours shows each nearby village, which way and how far, how it takes to outsiders, and whether a RoadWeaver road joins you.
+- On a horde night, villagers at home check their own house's doors every 10-15 seconds and shut any left open, staying inside. One asleep gets up to shut it, then goes back to bed.
+- Horde nights: the bell now rings out three times when the alarm is called, and villagers already indoors are no longer called out again every ten seconds (which had them running from house to house all night); only those still outside are.
+- Repair bills can be paid from the talk box: guards and the Elder offer a **Bill** reply.
+- **Supplies overflow:** when the Supplies run full, the village sells its spare goods to the wandering trader on Market Day (before it buys), down to 36 of 54 slots, and the trader pays well. Delivery chests are filled out with spare goods too, while the Supplies are over half full. Spare means odds and ends, one-offs and small stacks first; the village keeps its valuables (iron, gold, gems, potions, anything enchanted or named) and its few most plentiful blocks. Potions past 8 go to the Disposal.
+- Creative testing: the standing buttons change standing (not villagers' regard), in steps of 5, with a separate Reset standing.
+
 ## 1.1.1
 
 ### Highlights

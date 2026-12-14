@@ -332,6 +332,7 @@ public final class VillagesRebuiltSettingsScreen extends Screen {
         t.num("pathToolPrice", "Spade Price", 0, 64, 1, emeralds, "What the elder or a mason asks for a Pathway Spade.");
 
         t.section("Palisades");
+        t.flag("villageLights", "Village Lights", "Once its palisade is up (or from its second day), a village puts up 5-10 lights on posts in its dark corners, so monsters don't spawn inside. A vote can add more.");
         t.flag("palisades", "Palisades", "Founded villages raise a wooden palisade, open where the streets go out, once big enough.");
         t.flag("palisadeFreeDecor", "Free Decor Blocks", "Common decor blocks are free for palisades too: anything not an ore, very hard to get, or made from metal, gems or emeralds.");
         t.num("palisadeVillagers", "Walls From", 2, 30, 1, v -> (int) v + " villagers", "How big a founded village has to be before it walls itself in.");
@@ -354,7 +355,7 @@ public final class VillagesRebuiltSettingsScreen extends Screen {
         t.num("hammerPalisadeColumns", "Columns a Swing", 1, 16, 1, plain, "Palisade columns one swing builds.");
         t.num("hammerPathBlocks", "Path a Swing", 1, 50, 1, plain, "Path blocks one swing lays.");
         t.num("hammerHelpRegard", "Helping Regard", 0, 50, 1, plain, "Regard from a building's builders for helping put all of it up with the hammer.");
-        t.num("hammerHelpStanding", "Helping Standing", 0, 20, 1, plain, "Standing with everyone else for that.");
+        t.num("hammerHelpStanding", "Helping Standing", 0, 20, 1, plain, "The most standing hammer help earns: for a building, 1 per 100 blocks of it up to this, by your share of it; for palisade columns and paths, 1 per 100 blocks, up to this a day.");
         t.num("deconToolUses", "Marker Uses", 16, 2048, 16, plain, "Blocks a bought Deconstruction Marker can mark before it wears out.");
         t.num("deconToolPrice", "Marker Price", 0, 64, 1, emeralds, "What the elder asks for a Deconstruction Marker.");
         t.num("deconMaxArea", "Biggest Area", 64, 8192, 64, plain, "Most blocks one sneak-clicked area can mark.");
@@ -409,6 +410,13 @@ public final class VillagesRebuiltSettingsScreen extends Screen {
 
         t.section("Charters & Ranks");
         t.flag("charters", "Village Charters", "Found a village of your own: elders sell a charter once you're well thought of.");
+        t.flag("outsiderLaw", "Outsider Law", "Some villages ask outsiders a toll for the day (a guard asks on the way in; refusing is a fine). The Elder can change it on the Laws page.");
+        t.flag("roadSurveys", "Road Surveys", "With RoadWeaver: a village with no road to a neighbour asks you to survey one. Set the Surveyor's Stake by their bell, and RoadWeaver builds it.");
+        t.flag("planNotices", "Plans Notices", "Work on the village itself: the Elder hands you a tool for its palisades, paths, lights or clearing, or a stake for a new building.");
+        t.num("noticeStanding", "Notices At", -100, 100, 1, v -> (int) v + " standing", "The standing a village wants before you take its Plans, fill its Restock notices or carry its mail.");
+        t.num("noticeTravelStanding", "Deliveries At", -100, 100, 1, v -> (int) v + " standing", "The standing a village wants before you carry its chests and messages to other villages, or survey a road to one.");
+        t.num("tollWaiveStanding", "No Toll At", -100, 100, 1, v -> (int) v + " standing", "The standing at which a village with a toll lets you in free.");
+        t.num("toolStanding", "Tools At", -100, 100, 1, v -> (int) v + " standing", "The standing a village wants before its Elder sells you its tools, or you use an Auxiliary Builder there.");
         t.num("houseStanding", "Houses At", -100, 100, 1, v -> (int) v + " standing", "The standing an elder wants before selling you a house or taking your order for one.");
         t.num("charterStanding", "Charters At", 0, 100, 1, v -> (int) v + " standing", "The standing an elder wants before selling you a charter.");
         t.num("charterPrice", "Charter Price", 1, 256, 1, emeralds, "What a charter costs.");

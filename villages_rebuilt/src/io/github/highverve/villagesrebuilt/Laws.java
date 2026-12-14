@@ -51,6 +51,12 @@ final class Laws {
          * vote changes it.
          */
         int voting = -1;
+        /** Outsider Acceptance (see Tolls): -1 as drawn for the village, else 0 open, 1 a toll, 2 closed. */
+        int outsiders = -1;
+        /** The toll in emeralds, once set (0: as drawn). */
+        int toll = 0;
+        /** The day a villager elder last changed it by decree. */
+        long outsiderDay = -1;
     }
 
     static final String[] VOTING = {"Unrestricted", "Residents", "Roles"};
@@ -191,6 +197,14 @@ final class Laws {
                 : bg == 1 ? "A fine, and the guards come for the thief" : "A fine, the guards come for the thief, and a day's banishment")
                 + " · the stolen goods are taken back", List.of("villages_rebuilt:treasury_key"), btn,
                 elder ? "law:burglary" : Roles.need("Elder")));
+        if (LifeSettings.get().outsiderLaw) {
+            int ru = Tolls.rule(level, bell);
+            out.add(new Net.Row("Outsiders: " + Tolls.describe(level, bell), ru == Tolls.OPEN ? "Anyone may come and go"
+                    : ru == Tolls.FEE ? "Outsiders pay a guard on the way in, good for the day · residents and friends (standing "
+                            + LifeSettings.get().tollWaiveStanding + ") go free · refusing is a fine"
+                    : "No outsiders", List.of("minecraft:oak_fence_gate"), ru == Tolls.CLOSED ? "" : btn,
+                    elder ? "law:outsiders" : Roles.need("Elder")));
+        }
         int an = Math.max(0, Math.min(2, b.animals));
         out.add(new Net.Row("Animal abuse: " + ANIMALS[an], an == 0 ? "The village's animals have no protection"
                 : (an == 1 ? "A warning for the first blow, then a fine" : "A fine for every blow")
@@ -258,6 +272,15 @@ final class Laws {
                 b.animals = next;
                 what = next == 0 ? "lifted the protection on the village's animals"
                         : "set the law on animal abuse to " + Msg.g(ANIMALS[next].toLowerCase(java.util.Locale.ROOT));
+            }
+            case "law:outsiders" -> {
+                if (Tolls.rule(level, bell) == Tolls.CLOSED) {
+                    return false;
+                }
+                harsher = Tolls.cycle(level, bell, b);
+                b.outsiderDay = level.getDayTime() / 24000L;
+                what = b.outsiders == Tolls.OPEN ? "opened the village to outsiders, free"
+                        : "set a toll of " + Msg.g(b.toll + " emeralds") + " on outsiders";
             }
             case "law:posture" -> {
                 b.posture = (b.posture + 1) % 2;
@@ -332,6 +355,9 @@ final class Laws {
             Treasury.note(level, bell, elder + " decreed the guards " + (threat ? "keep the watch posts at night, for the threat"
                     : "roam again, the threat over"));
             return;
+        }
+        if (LifeSettings.get().outsiderLaw) {
+            Tolls.decree(level, bell, b, elder);
         }
         long day = level.getDayTime() / 24000L;
         if (Roles.byPlayer(level, bell, Roles.TREASURER) || b.decreeDay >= 0 && day - b.decreeDay < 3) {

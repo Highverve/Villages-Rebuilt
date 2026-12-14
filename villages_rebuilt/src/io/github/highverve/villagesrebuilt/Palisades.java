@@ -925,6 +925,17 @@ final class Palisades {
             addTasks(wp, held, take ? "Taking down" : pal.profiles.get(pf).name, tasks);
         }
         LifeState.save();
+        if (take && PlanNotices.isPlan(held) && !tasks.isEmpty()) {
+            Set<Long> cs = new HashSet<>();
+            for (Works.Task tk : tasks) {
+                cs.add(BlockPos.asLong(tk.x, 0, tk.z));
+            }
+            if (!Works.wear(level, p, held, cs.size())) {
+                Works.say(p, "Marked [[" + cs.size() + "]]" + (cs.size() == 1 ? " column" : " columns")
+                        + " to take down; that's the last of the [[Plans]] work.", ChatFormatting.GOLD);
+                return;
+            }
+        }
         if (take) {
             Works.say(p, tasks.isEmpty() ? "There's no palisade there to take down." : "Marked [[" + tasks.size() + "]]"
                     + (tasks.size() == 1 ? " block" : " blocks") + " to take down.", tasks.isEmpty() ? ChatFormatting.GRAY
@@ -1294,6 +1305,12 @@ final class Palisades {
         }
         pal.cols.remove(colKey(x, z));
         LifeState.save();
+    }
+
+    /** A block of a palisade column (the village's or one a player marked): not for the Deconstruction Marker. */
+    static boolean guarded(ServerLevel level, BlockPos bell, BlockPos q) {
+        Col c = pal(level, bell).cols.get(colKey(q.getX(), q.getZ()));
+        return c != null && q.getY() >= c.y && q.getY() <= c.y + 8 && !level.getBlockState(q).isAir();
     }
 
     /** A column of the village's own wall. */

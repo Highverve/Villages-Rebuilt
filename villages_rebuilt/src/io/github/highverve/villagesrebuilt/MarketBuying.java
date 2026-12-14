@@ -44,7 +44,8 @@ final class MarketBuying {
             return;
         }
         for (ServerLevel level : srv.getAllLevels()) {
-            if (!Calendar.MARKET.equals(Calendar.today(level)) || LifeSettings.get().marketBuyShare <= 0) {
+            tidy(level);
+            if (!Calendar.MARKET.equals(Calendar.today(level))) {
                 continue;
             }
             for (ServerPlayer p : level.players()) {
@@ -57,6 +58,28 @@ final class MarketBuying {
                     }
                 }
             }
+        }
+    }
+
+    /** Once a day, each village a player is near: potions past a handful leave the Supplies. */
+    private static void tidy(ServerLevel level) {
+        long day = level.getDayTime() / 24000L;
+        for (ServerPlayer p : level.players()) {
+            BlockPos bell = Crimes.bell(level, p.blockPosition(), 96);
+            if (bell == null) {
+                continue;
+            }
+            BlockPos main = Crimes.main(level, bell);
+            String k = Builds.vkey(level, main) + "#tidy";
+            if (LifeState.data.hoard == null) {
+                LifeState.data.hoard = new HashMap<>();
+            }
+            Long last = LifeState.data.hoard.get(k);
+            if (last != null && last == day) {
+                continue;
+            }
+            LifeState.data.hoard.put(k, day);
+            Overflow.potions(level, main);
         }
     }
 
@@ -85,7 +108,10 @@ final class MarketBuying {
             return;
         }
         LifeState.data.hoard.put(vk + "#market", day);
-        buy(level, main, t);
+        Overflow.sell(level, main, t); // its spare goods first, when the Supplies run full
+        if (LifeSettings.get().marketBuyShare > 0) {
+            buy(level, main, t);
+        }
         LifeState.save();
     }
 

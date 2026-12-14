@@ -910,6 +910,7 @@ final class Works {
         if (n > 0) {
             p.swing(InteractionHand.MAIN_HAND, true);
             boolean ok = wear(level, p, held, 4);
+            Builds.hammerStanding(level, bell, p, hammeredColumns * 5); // a column: five blocks
             String what = hammeredColumns == 1 ? "Palisade column built" : "[[" + hammeredColumns + "]] palisade columns built";
             say(p, ok ? what + "." : what + "; the hammer is !!worn out!!.", ChatFormatting.GOLD);
             return;
@@ -930,6 +931,7 @@ final class Works {
         if (r > 0) {
             p.swing(InteractionHand.MAIN_HAND, true);
             boolean ok = wear(level, p, held, 1);
+            Builds.hammerStanding(level, bell, p, r);
             say(p, "[[" + r + "]]" + (r == 1 ? " path block" : " path blocks") + " laid" + (ok ? "." : "; the hammer is !!worn out!!."),
                     ChatFormatting.GOLD);
         } else {
@@ -1109,6 +1111,11 @@ final class Works {
 
     /** The village a tool belongs to (bound on first use), or null after telling the player why not. */
     static BlockPos toolBell(ServerLevel level, ServerPlayer p, ItemStack held, BlockPos at, String what) {
+        String no = PlanNotices.refuse(level, p, held);
+        if (no != null) {
+            say(p, no, ChatFormatting.RED);
+            return null;
+        }
         String vk = tag(held).getString("vk");
         BlockPos bell;
         if (vk.isEmpty()) {
@@ -1150,6 +1157,7 @@ final class Works {
         }
         held.setDamageValue(held.getDamageValue() + n);
         if (held.getDamageValue() >= held.getMaxDamage()) {
+            PlanNotices.usedUp(level, p, held); // a Plans tool: its notice is filled
             held.shrink(1);
             level.playSound(null, p.blockPosition(), SoundEvents.ITEM_BREAK, SoundSource.PLAYERS, 0.8f, 1f);
             return false;
@@ -1328,13 +1336,17 @@ final class Works {
         int left = usesLeft(held);
         List<Task> tasks = new ArrayList<>();
         Set<String> keys = new HashSet<>();
-        int refused = 0;
+        int refused = 0, guarded = 0;
         for (BlockPos q : area) {
             if (tasks.size() >= Math.min(max, left)) {
                 break;
             }
             BlockState s = level.getBlockState(q);
             if (!removable(level, q, s) && !pl.placed.containsKey(key(q)) || !reach(level, bell, q)) {
+                continue;
+            }
+            if (Palisades.guarded(level, bell, q) || Lights.guarded(level, bell, q)) {
+                guarded++;
                 continue;
             }
             if (!mayTake(level, bell, p, q)) {
@@ -1347,6 +1359,7 @@ final class Works {
         if (tasks.isEmpty()) {
             BlockState s = level.getBlockState(at);
             say(p, refused > 0 ? "Only an Advisor may have the village's buildings taken down."
+                    : guarded > 0 ? "Palisades come down with the Palisade Framer, and the village keeps its lights."
                     : area.size() == 1 && s.hasBlockEntity() ? "Empty and take that one down yourself."
                     : "Nothing there to take down.", ChatFormatting.RED);
             return;
@@ -1410,16 +1423,14 @@ final class Works {
         }
     }
 
-    /** The elder sells Deconstruction Markers (and the palisade tools). */
+    /** Old offers off the trade screens: the Elder's wares are sold from the talk box now ({@link Wares}). */
     static void onInteract(PlayerInteractEvent.EntityInteract e) {
         if (e.isCanceled() || e.getLevel().isClientSide() || e.getHand() != InteractionHand.MAIN_HAND) {
             return;
         }
-        ServerLevel level = (ServerLevel) e.getLevel();
         if (e.getTarget() instanceof net.minecraft.world.entity.npc.AbstractVillager av) {
             ModItems.upgradeOffers(av.getOffers());
         }
-        int hammerPrice = Math.max(1, LifeSettings.get().hammerPrice);
         if (e.getTarget() instanceof net.minecraft.world.entity.npc.WanderingTrader wt) {
             wt.getOffers().removeIf(o -> isHammer(o.getResult())); // only the Elder sells it now (traders once did too)
             return;
@@ -1427,32 +1438,8 @@ final class Works {
         if (!(e.getTarget() instanceof Villager v) || v.isBaby() || Elder.elderOf(v) == null) {
             return;
         }
-        var offers = v.getOffers();
-        // one Palisade Framer (the Wall, Window and Gate tools of before come off)
-        offers.removeIf(o -> Palisades.isTool(o.getResult()) && !Palisades.kindOf(o.getResult()).equals("palisade"));
-        boolean decon = false, pal = false, ham = false;
-        for (MerchantOffer o : offers) {
-            decon |= isTool(o.getResult());
-            pal |= Palisades.isTool(o.getResult());
-            ham |= isHammer(o.getResult());
-        }
-        if (LifeSettings.get().palisades && !pal) {
-            offers.add(new MerchantOffer(new ItemCost(Items.EMERALD, Math.max(1, LifeSettings.get().palisadeToolPrice)),
-                    Palisades.tool(level, "palisade", false, null), 3, 5, 0.05f));
-        }
-        if (!decon) {
-            offers.add(new MerchantOffer(new ItemCost(Items.EMERALD, Math.max(1, LifeSettings.get().deconToolPrice)),
-                    tool(level, false, null), 3, 5, 0.05f));
-        }
-        if (!ham) {
-            offers.add(new MerchantOffer(new ItemCost(Items.EMERALD, hammerPrice), hammer(), 3, 5, 0.05f));
-        }
-        Seals.offer(level, v);
-        if (e.getEntity() instanceof ServerPlayer sp) {
-            Settlements.offerCharter(level, v, sp); // for whoever's opening the trades, by their standing
-            Builds.offerStakes(level, v, sp);
-        }
-        // a jobless Elder's tools open from the talk's "Let's trade." (Dialogue), on a screen of their own
+        // the tools, stakes, seal and charter are sold from the talk box now (Affairs: Wares, Commission, Found Village)
+        Wares.strip(v);
     }
 
     // ---------------------------------------------------------------- the Ledger

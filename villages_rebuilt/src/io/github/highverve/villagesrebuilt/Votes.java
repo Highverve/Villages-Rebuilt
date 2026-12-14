@@ -238,7 +238,7 @@ final class Votes {
 
     private static List<Item> buildItems() {
         return List.of(item("build", "home", null, null, "Build a house"), item("build", "farm", null, null, "Build a farm"),
-                item("build", "job", null, null, "Build a workplace"));
+                item("build", "job", null, null, "Build a workplace"), item("build", "lights", null, null, "Put up more lights"));
     }
 
     static String kindName(String kind) {
@@ -315,6 +315,7 @@ final class Votes {
             }
             case "build" -> switch (it.arg.startsWith("tpl:") ? it.arg.split(":", 3)[1] : it.arg) {
                 case "home" -> free(level, bell) <= 0 ? 25 : -5;
+                case "lights" -> Lights.voteNeed(level, bell);
                 default -> 10;
             };
             case "targets" -> Targets.listNeed(level, bell, it.arg);
@@ -441,7 +442,13 @@ final class Votes {
                     Treasury.note(level, bell, "Recruiting " + it.subjectName + " passed, but " + why);
                 }
             }
-            case "build" -> Builds.wishFor(level, bell, it.arg, pr.byName);
+            case "build" -> {
+                if (it.arg.equals("lights")) {
+                    Lights.more(level, bell);
+                } else {
+                    Builds.wishFor(level, bell, it.arg, pr.byName);
+                }
+            }
             case "banish" -> {
                 Mob m = mob(level, it.subject);
                 Roles.vacate(it.subject);
@@ -637,6 +644,11 @@ final class Votes {
             top = 25;
             best = List.of(buildItems().get(0));
         }
+        // more lights, after horde nights
+        if (Lights.wanted(level, bell, day) && 30 > top) {
+            top = 30;
+            best = List.of(buildItems().get(3));
+        }
         // a law, when a player Elder holds the laws (a villager elder just decrees it)
         if (Rank.elderPlayer(level, bell) != null) {
             List<Item> laws = new ArrayList<>();
@@ -700,6 +712,9 @@ final class Votes {
         pr.kind = best.get(0).kind;
         pr.items = new ArrayList<>(best);
         pr.day = day + 1;
+        if (best.get(0).arg.equals("lights")) {
+            Lights.proposed(level, bell, day);
+        }
         String what = String.join(", ", pr.items.stream().map(i -> i.label).toList());
         String elderId = Rank.elderPlayer(level, bell);
         if (elderId == null) {
@@ -1575,6 +1590,8 @@ final class Votes {
     static List<Net.Row> buildOptions(ServerLevel level, BlockPos bell) {
         List<Net.Row> out = new ArrayList<>();
         out.add(new Net.Row(Net.CENTER, "The village builds it next, if the vote passes", List.of("minecraft:bricks"), "", ""));
+        out.add(new Net.Row("More Lights", Lights.describe(level, bell), List.of("minecraft:lantern"), "Propose",
+                "vote:add:build:lights"));
         for (Net.Option o : Builds.wishOptions(level, bell)) {
             List<String> icons = o.icons() == null ? List.of() : o.icons().subList(0, Math.min(3, o.icons().size()));
             out.add(new Net.Row(o.label(), o.detail(), icons.isEmpty() ? List.of("minecraft:bricks") : icons, "Propose",

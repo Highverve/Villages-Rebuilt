@@ -84,6 +84,18 @@ final class Standing {
         rec(level, bell, player);
     }
 
+    /** Creative testing: the player's standing here set outright (its high mark too, so it doesn't fade back up). */
+    static void set(ServerLevel level, BlockPos bell, java.util.UUID player, int to) {
+        St s = rec(level, bell, player);
+        if (s == null) {
+            s = new St();
+            s.day = level.getDayTime() / 24000L;
+            table(Builds.vkey(level, Crimes.main(level, bell))).put(player.toString(), s);
+        }
+        s.v = Math.max(-100, Math.min(100, to));
+        s.peak = (int) Math.max(0, Math.round(s.v));
+    }
+
     /** Raises or lowers the player's standing here directly. */
     static void add(ServerLevel level, BlockPos bell, java.util.UUID player, double by) {
         if (by == 0) {

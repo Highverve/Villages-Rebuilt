@@ -135,6 +135,10 @@ final class Auxiliary {
         if (CELL_ID.equals(id)) {
             return prisonCell();
         }
+        Design light = Lights.fromPlanId(id);
+        if (light != null) {
+            return light; // a Plans builder's light, in its village's look
+        }
         if (LifeState.data.designs == null) {
             return null;
         }
@@ -244,6 +248,15 @@ final class Auxiliary {
     static ItemStack builder(Design d) {
         ItemStack s = new ItemStack(ModItems.AUX_BUILDER.get());
         stamp(s, d);
+        return s;
+    }
+
+    /** A builder for the village's lights only (a Plans notice's), in its look; worn down a light at a time. */
+    static ItemStack lightBuilder(ServerLevel level, BlockPos main) {
+        String id = Lights.planId(level, main);
+        Design d = Lights.fromPlanId(id);
+        ItemStack s = builder(d);
+        Works.setTag(s, t -> t.putString("design", id));
         return s;
     }
 
@@ -683,6 +696,9 @@ final class Auxiliary {
         if (!isBuilder(held)) {
             return;
         }
+        if (by < 0 && PlanNotices.isPlan(held)) {
+            return; // a Plans builder makes the one design
+        }
         if (by < 0) {
             List<Design> lib = new ArrayList<>(library(p.getUUID()));
             lib.add(0, prisonCell());
@@ -724,9 +740,22 @@ final class Auxiliary {
             Works.say(p, "Only a village can build it: there's no village bell near here.", ChatFormatting.RED);
             return;
         }
-        if (!Roles.can(level, bell, p, Roles.PLANNER) && !(isCell(d) && Roles.can(level, bell, p, Roles.MARSHAL))) {
-            Works.say(p, "Only the village's Planner" + (isCell(d) ? ", Marshal" : "") + ", an Advisor or the Elder can mark it here.",
-                    ChatFormatting.RED);
+        boolean plan = PlanNotices.isPlan(held);
+        if (plan) {
+            String no = PlanNotices.refuse(level, p, held);
+            if (no == null && !Works.tag(held).getString("vk").equals(Builds.vkey(level, Crimes.main(level, bell)))) {
+                no = "These lights are for another village.";
+            }
+            if (no != null) {
+                Works.say(p, no, ChatFormatting.RED);
+                return;
+            }
+        }
+        if (!plan && !Roles.can(level, bell, p, Roles.PLANNER) && !(isCell(d) && Roles.can(level, bell, p, Roles.MARSHAL))
+                && (isCell(d) || !trusted(level, bell, p))) {
+            Works.say(p, isCell(d) ? "Only the village's Planner, Marshal, an Advisor or the Elder can mark a cell here."
+                    : "Only the village's Planner, an Advisor, the Elder or someone with standing "
+                    + LifeSettings.get().toolStanding + " here can mark it.", ChatFormatting.RED);
             return;
         }
         if (Builds.auxOrders(level, bell) >= MAX_ORDERS) {
@@ -742,6 +771,13 @@ final class Auxiliary {
             use.palette.set(0, Jails.cellBlock(level, bell)); // in the village's own block, like its other cells
         }
         Builds.orderAux(level, bell, p, use, pl.origin(), pl.rot());
+        if (Lights.isLight(use)) {
+            Lights.marked(level, bell, pl.origin());
+        }
+        if (plan && !Works.wear(level, p, held, 1)) {
+            Works.say(p, "Marked the last of the lights.", ChatFormatting.GOLD);
+            return;
+        }
         int short_ = 0;
         for (var en : p.isCreative() || isCell(d) ? Map.<String, Integer>of().entrySet() : materials(level, d).entrySet()) {
             var item = BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(en.getKey()));
@@ -758,6 +794,11 @@ final class Auxiliary {
         VillagesRebuilt.LOG.info("[villages_rebuilt] {} marked {} at {}", p.getName().getString(), d.name, pl.origin().toShortString());
     }
 
+    /** Known well enough to mark the village's builds without a title (Tools At standing; creative always). */
+    static boolean trusted(ServerLevel level, BlockPos bell, ServerPlayer p) {
+        return p.isCreative() || Crimes.villageRegard(level, Crimes.main(level, bell), p) >= LifeSettings.get().toolStanding;
+    }
+
     /** Sneak + right-click a marked design's red block: it's unmarked (what's built of it stays). */
     private static void unmark(ServerLevel level, ServerPlayer p, BlockPos clicked, Direction face) {
         Builds.Build b = Builds.auxAtHandle(level, p, clicked, face);
@@ -766,8 +807,9 @@ final class Auxiliary {
             return;
         }
         BlockPos bell = new BlockPos(b.bx, b.by, b.bz);
-        if (!Roles.can(level, bell, p, Roles.PLANNER)) {
-            Works.say(p, "Only the village's Planner, an Advisor or the Elder can unmark it.", ChatFormatting.RED);
+        if (!Roles.can(level, bell, p, Roles.PLANNER) && !(b.aux != null && !isCell(b.aux) && trusted(level, bell, p))) {
+            Works.say(p, "Only the village's Planner, an Advisor, the Elder or someone with standing "
+                    + LifeSettings.get().toolStanding + " here can unmark it.", ChatFormatting.RED);
             return;
         }
         String name = b.aux.name;

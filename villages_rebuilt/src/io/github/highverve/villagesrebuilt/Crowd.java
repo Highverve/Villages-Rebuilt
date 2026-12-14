@@ -33,6 +33,32 @@ final class Crowd {
         long until;
         final Set<Integer> rockets = new HashSet<>();
         List<UUID> folk = new ArrayList<>();
+        /** Open ground under the sky near the bell (a roofed bell's crowd steps out from under it to watch). */
+        List<BlockPos> open;
+    }
+
+    /** Ground near the bell, about its level, with the sky above: nearest first. */
+    private static List<BlockPos> openSky(ServerLevel level, BlockPos bell) {
+        List<BlockPos> out = new ArrayList<>();
+        for (int x = -12; x <= 12; x++) {
+            for (int z = -12; z <= 12; z++) {
+                if (x * x + z * z < 9 || x * x + z * z > 144) {
+                    continue;
+                }
+                for (int dy : new int[] {0, -1, 1, -2, 2}) {
+                    BlockPos q = bell.offset(x, dy, z);
+                    if (level.getBlockState(q.below()).isFaceSturdy(level, q.below(), net.minecraft.core.Direction.UP)
+                            && level.getBlockState(q).getCollisionShape(level, q).isEmpty()
+                            && level.getBlockState(q.above()).getCollisionShape(level, q.above()).isEmpty()
+                            && level.getFluidState(q).isEmpty() && level.canSeeSky(q.above())) {
+                        out.add(q);
+                        break;
+                    }
+                }
+            }
+        }
+        out.sort(java.util.Comparator.comparingDouble(q -> q.distSqr(bell)));
+        return out.size() > 40 ? new ArrayList<>(out.subList(0, 40)) : out;
     }
 
     private static final Random RNG = new Random();
@@ -107,16 +133,25 @@ final class Crowd {
                 }
             }
             BlockPos sky = s.bell.above(24);
+            if (s.open == null) {
+                s.open = openSky(level, s.bell);
+            }
             List<Villager> near = new ArrayList<>();
+            int idx = 0;
             for (UUID id : s.folk) {
                 if (!(level.getEntity(id) instanceof Villager v) || !v.isAlive() || v.isSleeping()) {
                     continue;
                 }
                 var walk = v.getBrain().getMemory(MemoryModuleType.WALK_TARGET);
-                boolean far = v.blockPosition().distSqr(s.bell) > 10 * 10;
-                if (walk.isPresent() ? walk.get().getTarget().currentBlockPosition().distSqr(s.bell) > 10 * 10 : far) {
-                    v.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(
-                            s.bell.offset(RNG.nextInt(9) - 4, 0, RNG.nextInt(9) - 4), 0.5f, 3));
+                boolean far = v.blockPosition().distSqr(s.bell) > 13 * 13;
+                BlockPos mine = s.open.isEmpty() ? null : s.open.get(idx++ % s.open.size());
+                if (walk.isPresent() ? walk.get().getTarget().currentBlockPosition().distSqr(s.bell) > 13 * 13 : far) {
+                    v.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(mine != null ? mine
+                            : s.bell.offset(RNG.nextInt(9) - 4, 0, RNG.nextInt(9) - 4), 0.5f, mine != null ? 1 : 3));
+                } else if (mine != null && !level.canSeeSky(v.blockPosition().above())
+                        && (walk.isEmpty() || !walk.get().getTarget().currentBlockPosition().equals(mine))) {
+                    // under the bell's roof: out to where the sky can be seen
+                    v.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(mine, 0.5f, 1));
                 }
                 if (!far) {
                     near.add(v);

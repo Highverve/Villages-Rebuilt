@@ -176,15 +176,20 @@ final class Dialogue {
             line = houses(level, mob, p, replies);
             replies.add(new String[] {"affairs", "Back", ""});
         } else if (page.equals("notices")) {
-            line = pick("~These need carrying. Which will you take?", "~Here's what needs taking out. Any of these?",
-                    "~Word and goods for other places. Take your pick.");
-            Notices.takeReplies(level, mob, replies);
+            line = pick("~Here's what needs doing. Which will you take?", "~Errands and work for the village. Any of these?",
+                    "~Word to carry, and work about the place. Take your pick.");
+            int hidden = Notices.takeReplies(level, mob, p, replies);
             if (replies.isEmpty()) {
-                line = "~That's all been taken, for now.";
+                line = hidden > 0 ? pick("~Those go with folk we know well. Once the village thinks better of you, they're yours to carry.",
+                        "~I'd sooner send someone the village knows better. In time, perhaps.")
+                        : "~That's all been taken, for now.";
             }
             replies.add(new String[] {"affairs", "Back", ""});
         } else if (page.equals("build")) {
             line = build(level, mob, p, replies);
+            replies.add(new String[] {"affairs", "Back", ""});
+        } else if (page.equals("wares")) {
+            line = Wares.page(level, bellOf(level, mob), p, replies);
             replies.add(new String[] {"affairs", "Back", ""});
         } else {
             boolean guard = GuardCompat.isGuard(mob);
@@ -193,6 +198,17 @@ final class Dialogue {
                 line = pick("~You owe this village " + fine + (fine == 1 ? " emerald" : " emeralds") + ". Well?",
                         "~About that fine of yours. " + fine + (fine == 1 ? " emerald" : " emeralds") + ".");
                 replies.add(new String[] {"fine", "Fine {}", "", icon(new ItemStack(Items.EMERALD), fine)});
+            } else if ((guard || Elder.elderOf(mob) != null) && Repairs.owed(level, at, p) > 0) {
+                int bill = Repairs.owed(level, at, p);
+                line = pick("~There's the matter of the repairs. " + bill + (bill == 1 ? " emerald" : " emeralds") + ".",
+                        "~You owe for the damage you did. " + bill + (bill == 1 ? " emerald" : " emeralds") + ".");
+                replies.add(new String[] {"bill", "Bill {}", p.getInventory().countItem(Items.EMERALD) > 0 ? ""
+                        : "You have no emeralds", icon(new ItemStack(Items.EMERALD), bill)});
+            } else if ((guard || Elder.elderOf(mob) != null) && Tolls.owes(level, bellOf(level, mob), p)) {
+                line = Tolls.line(Tolls.toll(level, bellOf(level, mob)), Standing.placeName(level, bellOf(level, mob)));
+                OPEN.put(p.getUUID(), new Talk(mob.getUUID(), "toll:" + Builds.vkey(level, bellOf(level, mob))));
+                Net.talk(p, mob, line, Tolls.replies(Tolls.toll(level, bellOf(level, mob)), p), 0);
+                return;
             } else {
                 line = greeting(mob, regard);
             }
@@ -270,6 +286,16 @@ final class Dialogue {
         Net.talk(p, m, (String) pg[0], replies, auto ? 1 : 0); // on a vote page, "regard" says it opened by itself
     }
 
+    /** The toll: a guard (or the elder) asks for it, the box opening by itself. */
+    static void showToll(ServerPlayer p, Mob asker, String vk, String line, List<String[]> replies, boolean auto) {
+        Talk t = OPEN.get(p.getUUID());
+        if (t != null) {
+            close(p, null);
+        }
+        OPEN.put(p.getUUID(), new Talk(asker.getUUID(), "toll:" + vk));
+        Net.talk(p, asker, line, replies, auto ? 1 : 0);
+    }
+
     /** The vote is over: its last outcome stays in the boxes still open on it, with only Leave. */
     static void voteOver(ServerLevel level, String vk, String line) {
         for (Map.Entry<UUID, Talk> en : OPEN.entrySet()) {
@@ -303,13 +329,15 @@ final class Dialogue {
         if (s.commissions) {
             replies.add(new String[] {"build", "Commission {}", "", "villages_rebuilt:builders_stake"});
         }
+        if (Wares.any(level, bell)) {
+            replies.add(new String[] {"wares", "Wares {}", "", "villages_rebuilt:village_hammer"});
+        }
         if (bell != null && !Rentals.resident(level, bell, p)) {
             int price = Rentals.price();
             replies.add(new String[] {"rentbed", "Rent a Bed {}", "", price > 0 ? icon(new ItemStack(Items.EMERALD), price) : "minecraft:red_bed"});
         }
         List<String[]> carry = new ArrayList<>();
-        Notices.takeReplies(level, mob, carry);
-        if (!carry.isEmpty()) {
+        if (Notices.takeReplies(level, mob, p, carry) > 0 || !carry.isEmpty()) {
             replies.add(new String[] {"notices", "Notices {}", "", "minecraft:paper"});
         }
         String[] threat = bell == null ? null : Threats.request(level, bell);
@@ -444,7 +472,11 @@ final class Dialogue {
         if (mob instanceof WanderingTrader w) {
             return !w.getOffers().isEmpty();
         }
-        if (!(mob instanceof Villager v) || v.getOffers().isEmpty()) {
+        if (!(mob instanceof Villager v)) {
+            return false;
+        }
+        Wares.strip(v); // the Elder's wares are sold from Affairs now; masons' old spades come off too
+        if (v.getOffers().isEmpty()) {
             return false;
         }
         VillagerProfession job = v.getVillagerData().getProfession();
@@ -520,6 +552,21 @@ final class Dialogue {
             close(p, null);
             return;
         }
+        if (t.page().startsWith("toll:")) {
+            if (choice.equals("toll:hold")) {
+                OPEN.remove(p.getUUID()); // couldn't open just then: they ask again in a moment (or it's a fine in a minute)
+                return;
+            }
+            String vk = t.page().substring(5);
+            String say = Tolls.choose(p, vk, choice);
+            BlockPos tb = Works.bellOf(p.serverLevel(), vk);
+            if (choice.equals("toll:pay") && say != null && tb != null && Tolls.owes(p.serverLevel(), tb, p)) {
+                Net.talk(p, mob, say, Tolls.replies(Tolls.toll(p.serverLevel(), tb), p), 0); // short of emeralds: still asked
+            } else {
+                close(p, say);
+            }
+            return;
+        }
         if (t.page().startsWith("vote")) {
             if (choice.equals("vote:hold")) {
                 OPEN.remove(p.getUUID()); // it couldn't open just then (another screen up, a fight): the next item tries again
@@ -536,6 +583,11 @@ final class Dialogue {
             return;
         }
         int regard = Regard.get(mob, p);
+        if (choice.startsWith("ware:")) {
+            VillagesRebuiltApi.lastFired = null;
+            show(p, mob, "wares", Wares.buy(p.serverLevel(), bellOf(p.serverLevel(), mob), mob, p, choice.substring(5)));
+            return;
+        }
         if (choice.startsWith("giftn:")) {
             ItemStack held = p.getMainHandItem();
             VillagesRebuiltApi.lastFired = null;
@@ -552,6 +604,16 @@ final class Dialogue {
             return;
         }
         switch (choice) {
+            case "bill" -> {
+                int was = Repairs.owed(p.serverLevel(), mob.blockPosition(), p);
+                if (Repairs.payFromInventory(mob, p)) {
+                    int left = Repairs.owed(p.serverLevel(), mob.blockPosition(), p);
+                    show(p, mob, "main", left <= 0 ? "~That settles the repairs. We'll say no more of it."
+                            : "~" + (was - left) + " now, " + left + " still owed.");
+                } else {
+                    show(p, mob, "main");
+                }
+            }
             case "fine" -> show(p, mob, "fine");
             case "back" -> show(p, mob, "main");
             case "play" -> show(p, mob, "play");
@@ -574,6 +636,7 @@ final class Dialogue {
             case "houses" -> show(p, mob, "houses");
             case "build" -> show(p, mob, "build");
             case "notices" -> show(p, mob, "notices");
+            case "wares" -> show(p, mob, "wares", null);
             case "rentbed" -> {
                 BlockPos b = bellOf(p.serverLevel(), mob);
                 show(p, mob, "affairs", b == null ? "~Another time." : Rentals.rent(p.serverLevel(), b, p));
@@ -804,6 +867,12 @@ final class Dialogue {
                 continue;
             }
             Entity e = p.serverLevel().getEntity(en.getValue().mob());
+            if (en.getValue().page().startsWith("toll:")) {
+                if (!(e instanceof Mob tm) || !tm.isAlive() || p.isDeadOrDying() || p.hurtTime > 0 || tm.distanceToSqr(p) > 40 * 40) {
+                    close(p, null);
+                }
+                continue;
+            }
             if (en.getValue().page().startsWith("vote")) {
                 // a vote: far from the bell (walked off), or a fight, ends it in the box
                 if (!(e instanceof Mob vm) || !vm.isAlive() || p.isDeadOrDying() || p.hurtTime > 0 || vm.distanceToSqr(p) > 40 * 40) {

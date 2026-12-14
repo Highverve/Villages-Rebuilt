@@ -128,6 +128,8 @@ final class Builds {
     }
 
     private static final Map<UUID, Hold> HOLD = new HashMap<>();
+    /** A held villager's progress toward the spot: {where last seen moving (packed), since (game time), helped down yet}. */
+    private static final Map<UUID, long[]> HOLD_STILL = new HashMap<>();
 
     /** Kept somewhere for now (called to the bell, building, posing...). */
     static boolean held(UUID id) {
@@ -195,10 +197,16 @@ final class Builds {
             if (h.level().getGameTime() > h.until() || !(h.level().getEntity(en.getKey()) instanceof Villager v)
                     || !v.isAlive() || v.isSleeping()) {
                 it.remove();
+                HOLD_STILL.remove(en.getKey());
                 continue;
             }
             var walk = v.getBrain().getMemory(MemoryModuleType.WALK_TARGET);
             boolean away = v.blockPosition().distSqr(h.at()) > 5 * 5;
+            if (away) {
+                unstick(h, v);
+            } else {
+                HOLD_STILL.remove(v.getUUID());
+            }
             if (!away) {
                 // close enough to work: stand still and watch the work, instead of starting and stopping little
                 // strolls between blocks (that made them twitch back and forth)
@@ -213,11 +221,96 @@ final class Builds {
         }
     }
 
+    /**
+     * Called somewhere (the bell, a building) but not getting anywhere: stuck on a ledge their pathfinding won't drop
+     * from, say. After 15 seconds without moving they're helped down to lower ground nearer the spot; after 45, they're
+     * found there (as a villager stuck in a pit is found back at the bell).
+     */
+    private static void unstick(Hold h, Villager v) {
+        if (!v.onGround() || v.isPassenger() || v.isLeashed() || v.isTrading()) {
+            return;
+        }
+        ServerLevel level = h.level();
+        long now = level.getGameTime();
+        BlockPos f = v.blockPosition();
+        long[] s = HOLD_STILL.get(v.getUUID());
+        if (s == null || BlockPos.of(s[0]).distSqr(f) > 2) {
+            HOLD_STILL.put(v.getUUID(), new long[] {f.asLong(), now, s == null ? 0 : s[2]});
+            return;
+        }
+        if (s[2] == 0 && now - s[1] >= 300) {
+            BlockPos down = ledgeDown(level, f, h.at());
+            s[2] = 1;
+            s[1] = now;
+            if (down != null) {
+                v.getNavigation().stop();
+                v.teleportTo(down.getX() + 0.5, down.getY(), down.getZ() + 0.5);
+                v.getBrain().eraseMemory(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
+                VillagesRebuilt.LOG.info("[villages_rebuilt] {} couldn't get off a ledge at {}; helped down", v.getName().getString(),
+                        f.toShortString());
+                return;
+            }
+        }
+        if (now - s[1] >= 900) {
+            BlockPos to = standAt(level, h.at());
+            HOLD_STILL.remove(v.getUUID());
+            if (to != null) {
+                v.getNavigation().stop();
+                v.teleportTo(to.getX() + 0.5, to.getY(), to.getZ() + 0.5);
+                v.getBrain().eraseMemory(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
+                VillagesRebuilt.LOG.info("[villages_rebuilt] {} couldn't find a way from {}; found at {}", v.getName().getString(),
+                        f.toShortString(), to.toShortString());
+            }
+        }
+    }
+
+    private static boolean standable(ServerLevel level, BlockPos q) {
+        return level.getBlockState(q.below()).isFaceSturdy(level, q.below(), net.minecraft.core.Direction.UP)
+                && level.getBlockState(q).getCollisionShape(level, q).isEmpty()
+                && level.getBlockState(q.above()).getCollisionShape(level, q.above()).isEmpty()
+                && level.getFluidState(q).isEmpty() && level.getFluidState(q.below()).isEmpty();
+    }
+
+    /** Lower ground within 3 blocks and 5 down, nearer the spot than they are now: off the ledge. */
+    private static BlockPos ledgeDown(ServerLevel level, BlockPos f, BlockPos goal) {
+        BlockPos best = null;
+        double here = f.distSqr(goal);
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                for (int dy = -1; dy >= -5; dy--) {
+                    BlockPos q = f.offset(dx, dy, dz);
+                    if (standable(level, q) && q.distSqr(goal) < here && (best == null || q.distSqr(goal) < best.distSqr(goal))) {
+                        best = q;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    /** Somewhere to stand at or beside this spot. */
+    private static BlockPos standAt(ServerLevel level, BlockPos at) {
+        for (int r = 0; r <= 3; r++) {
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    for (int dy : new int[] {0, -1, 1, -2, 2}) {
+                        BlockPos q = at.offset(dx, dy, dz);
+                        if (standable(level, q)) {
+                            return q;
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
     private Builds() {
     }
 
     static void clear() {
         HOLD.clear();
+        HOLD_STILL.clear();
         RAISING.clear();
         STEPS.clear();
         WORK.clear();
@@ -503,6 +596,7 @@ final class Builds {
             }
             String id = Auxiliary.itemId(s.state());
             int n = b.free || Auxiliary.free(level, bell, s.state()) ? 0 : Auxiliary.cost(s.state());
+            id = Lights.payId(level, bell, b, s.state(), id, n);
             return id != null && n > 0 && Storehouse.count(level, bell, id) < n ? id : null;
         }
         return null;
@@ -520,6 +614,7 @@ final class Builds {
         BlockPos bell = new BlockPos(b.bx, b.by, b.bz);
         String id = Auxiliary.itemId(s.state());
         int n = b.free || Auxiliary.free(level, bell, s.state()) ? 0 : Auxiliary.cost(s.state());
+        id = Lights.payId(level, bell, b, s.state(), id, n);
         if (id != null && n > 0 && Storehouse.count(level, bell, id) < n) {
             b.need = id;
             return false;
@@ -553,7 +648,18 @@ final class Builds {
             Jails.cellBuilt(level, b); // part of the jail now
         }
         LifeState.save();
-        for (ServerPlayer p : level.getEntitiesOfClass(ServerPlayer.class, new AABB(new BlockPos(b.bx, b.by, b.bz))
+        if (Lights.isLight(b.aux)) { // one word when the last of them is up, not one for each
+            boolean more = false;
+            for (Build o : aux()) {
+                more |= !o.done && Lights.isLight(o.aux) && ofVillage(level, o, new BlockPos(b.bx, b.by, b.bz));
+            }
+            if (!more) {
+                for (ServerPlayer p : level.getEntitiesOfClass(ServerPlayer.class, new AABB(new BlockPos(b.bx, b.by, b.bz))
+                        .inflate(160, 64, 160))) {
+                    p.sendSystemMessage(Msg.of("**" + Msg.g(b.place) + "'s new lights are all up.**"));
+                }
+            }
+        } else for (ServerPlayer p : level.getEntitiesOfClass(ServerPlayer.class, new AABB(new BlockPos(b.bx, b.by, b.bz))
                 .inflate(160, 64, 160))) {
             p.sendSystemMessage(Msg.of("**The " + Msg.g(b.aux.name) + " in " + Msg.g(b.place) + " is finished!**"));
         }
@@ -2210,6 +2316,23 @@ final class Builds {
         }
     }
 
+    /** Palisade and path blocks put in with the hammer today, by player and village: what standing they've earned. */
+    private static final Map<String, Double> HAMMER_DAY = new HashMap<>();
+
+    /** Hammer work on the village's palisade or paths: 1 standing per 100 blocks, up to the setting's most a day. */
+    static void hammerStanding(ServerLevel level, BlockPos bell, ServerPlayer p, int blocks) {
+        String k = p.getUUID() + "|" + vkey(level, Crimes.main(level, bell)) + "|" + level.getDayTime() / 24000L;
+        if (HAMMER_DAY.size() > 500) {
+            HAMMER_DAY.clear();
+        }
+        double had = HAMMER_DAY.getOrDefault(k, 0.0);
+        double add = Math.min(Math.max(0, LifeSettings.get().hammerHelpStanding - had), blocks / 100.0);
+        if (add > 0) {
+            HAMMER_DAY.put(k, had + add);
+            Standing.add(level, bell, p.getUUID(), add);
+        }
+    }
+
     /** The sparkling spot, outlined for the player holding the hammer. */
     static void hammerOutline(ServerPlayer p, Outlines.Out out) {
         Spark sp = SPARK.get(p.getUUID());
@@ -2311,7 +2434,7 @@ final class Builds {
             }
         }
         BlockPos bell = new BlockPos(b.bx, b.by, b.bz);
-        List<Villager> folk = level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(48), Membership.mine(level, bell, v -> v.isAlive() && !v.isBaby()));
+        double most = Math.min(LifeSettings.get().hammerHelpStanding, total / 100.0); // a bigger building, more to earn
         for (var en : b.helped.entrySet()) {
             ServerPlayer pl;
             try {
@@ -2324,7 +2447,7 @@ final class Builds {
             }
             double share = Math.min(1.0, en.getValue() / (double) Math.max(1, total));
             int regard = Math.max(1, (int) Math.round(LifeSettings.get().hammerHelpRegard * share));
-            int standing = Math.max(1, (int) Math.round(LifeSettings.get().hammerHelpStanding * share));
+            double standing = most * share;
             List<String> names = new ArrayList<>();
             for (String c : b.crew == null ? List.<String>of() : b.crew) {
                 try {
@@ -2335,14 +2458,11 @@ final class Builds {
                 } catch (IllegalArgumentException ignored) {
                 }
             }
-            for (Villager v : folk) {
-                if (!b.crew.contains(v.getUUID().toString())) {
-                    Regard.adjust(v, pl, standing);
-                }
-            }
+            Standing.add(level, bell, pl.getUUID(), standing);
             pl.displayClientMessage(Msg.of("You built " + Msg.g(Math.round(share * 100) + "%") + " of it"
                     + (names.isEmpty() ? "" : "; " + names.stream().map(Msg::g).collect(java.util.stream.Collectors.joining(" and "))
-                    + " won't forget the help") + ". The village is grateful."), false);
+                    + " won't forget the help") + ". The village is grateful"
+                    + (standing >= 0.05 ? " (standing +" + String.format(java.util.Locale.ROOT, "%.1f", standing) + ")." : ".")), false);
         }
     }
 
@@ -2353,6 +2473,7 @@ final class Builds {
         }
         thank(level, b);
         b.done = true;
+        PlanNotices.built(level, b);
         STEPS.remove(b.id);
         WORK.remove(b.id);
         Tpl t = tpl(level, b.template);
@@ -3076,16 +3197,171 @@ final class Builds {
 
     static final String PLAN = "village_life_plan_stake";
 
+    // ---------------------------------------------------------------- a building Plan (PlanNotices)
+
+    /**
+     * Would this village take on a new building now: houses on, not a founded village (it lays itself out), no player
+     * Planner, nothing of its own going up, and short of beds (or a building asked for that's waiting on no stake).
+     */
+    static boolean wantsBuilding(ServerLevel level, BlockPos bell) {
+        return nextBuilding(level, bell) != null;
+    }
+
+    /**
+     * What the village would build next, as a wish's words ("house", "farm", or "tpl:job:<plan>"), or null when it
+     * wouldn't take one on now. A founded village goes by its own plan (a home when beds run short, farms as it grows, a
+     * workshop for the jobless); a generated one builds houses when it's short of beds.
+     */
+    private static String nextBuilding(ServerLevel level, BlockPos bell) {
+        if (!LifeSettings.get().houses || Roles.byPlayer(level, bell, Roles.PLANNER)) {
+            return null;
+        }
+        Settlements.Settlement st = Settlements.ofBell(level, bell);
+        if (st != null) {
+            return foundedNext(level, bell, st);
+        }
+        String dim = level.dimension().location().toString();
+        int built = 0;
+        for (Build b : all()) {
+            if (b.dim.equals(dim) && b.owner.isEmpty() && (b.size == null || b.size.isEmpty())
+                    && bell.distSqr(new BlockPos(b.bx, b.by, b.bz)) < 16) {
+                built++;
+                if (!b.done) {
+                    return null;
+                }
+            }
+        }
+        Wish w = LifeState.data.wishes.get(vkey(level, bell));
+        if (w != null) {
+            return w.stakeUntil <= level.getGameTime() ? "" : null;
+        }
+        if (built >= LifeSettings.get().maxNewHouses) {
+            return null;
+        }
+        int folk = level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(64, 24, 64),
+                Membership.mine(level, bell, Villager::isAlive)).size();
+        long beds = level.getPoiManager().getCountInRange(h -> h.is(PoiTypes.HOME), bell, 64, PoiManager.Occupancy.ANY);
+        return folk > beds ? "house" : null;
+    }
+
+    /** A founded village's next building, by the same reckoning as {@link #plan} ("" for one already asked for). */
+    private static String foundedNext(ServerLevel level, BlockPos bell, Settlements.Settlement st) {
+        if (Settlements.dayOne(level, bell)) {
+            return null; // its first day's buildings go up by themselves
+        }
+        String dim = level.dimension().location().toString();
+        int homes = 0, farms = 0, total = 0;
+        java.util.Set<String> jobPlans = new java.util.HashSet<>();
+        for (Build b : all()) {
+            if (!b.dim.equals(dim) || bell.distSqr(new BlockPos(b.bx, b.by, b.bz)) >= 16 || !b.owner.isEmpty()
+                    || "center".equals(b.size)) {
+                continue;
+            }
+            if (!b.done) {
+                return null; // one project at a time
+            }
+            String role = b.role == null ? "" : b.role;
+            switch (role) {
+                case "farm" -> farms++;
+                case "job" -> jobPlans.add(b.template);
+                default -> homes++;
+            }
+            total++;
+        }
+        if (total >= LifeSettings.get().foundedMaxBuildings) {
+            return null;
+        }
+        Wish w = LifeState.data.wishes.get(vkey(level, bell));
+        if (w != null) {
+            return w.stakeUntil <= level.getGameTime() ? "" : null;
+        }
+        List<Villager> folk = level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(st.radius, 32, st.radius),
+                Villager::isAlive);
+        if (folk.isEmpty()) {
+            return null;
+        }
+        Plans p = plans(level, st.style);
+        long beds = level.getPoiManager().getCountInRange(h -> h.is(PoiTypes.HOME), bell, st.radius, PoiManager.Occupancy.ANY);
+        long jobless = folk.stream().filter(v -> !v.isBaby()
+                && v.getVillagerData().getProfession() == VillagerProfession.NONE).count();
+        long freeJobs = level.getPoiManager().getCountInRange(h -> h.is(net.minecraft.tags.PoiTypeTags.ACQUIRABLE_JOB_SITE),
+                bell, st.radius, PoiManager.Occupancy.HAS_SPACE);
+        if (homes == 0 && !p.homes().isEmpty()) {
+            return "house";
+        }
+        if (farms == 0 && !p.farms().isEmpty()) {
+            return "farm";
+        }
+        if (beds < folk.size() + 1 && !p.homes().isEmpty()) {
+            return "house";
+        }
+        if (jobless > freeJobs && !p.jobs().isEmpty()) {
+            List<String> fresh = new ArrayList<>(p.jobs());
+            fresh.removeAll(jobPlans);
+            return "tpl:job:" + pickOf(fresh.isEmpty() ? p.jobs() : fresh);
+        }
+        if (farms < 1 + folk.size() / 6 && !p.farms().isEmpty()) {
+            return "farm";
+        }
+        return null;
+    }
+
+    /** Is the village still holding its next building for this player's stake? */
+    static boolean wishBy(String vk, String player, long now) {
+        Wish w = LifeState.data.wishes.get(vk);
+        return w != null && player.equals(w.by) && w.stakeUntil > now;
+    }
+
+    /**
+     * A building Plan taken: the village's next building (the one asked for, else a house) waits a day for this player's
+     * stake. Null when done, else the Elder's line why not.
+     */
+    static String planBuilding(ServerLevel level, BlockPos bell, ServerPlayer p) {
+        String next = nextBuilding(level, bell);
+        if (next == null) {
+            return "~The builders have already started on something. Another time.";
+        }
+        String vk = vkey(level, bell);
+        Wish w = LifeState.data.wishes.get(vk);
+        if (w == null) {
+            String why = wish(level, bell, p, next.isEmpty() ? "house" : next, false);
+            w = LifeState.data.wishes.get(vk);
+            if (why != null || w == null) {
+                return "~We've no plans for a house that'd suit, after all.";
+            }
+        } else {
+            w.by = p.getUUID().toString();
+            w.byName = p.getName().getString();
+        }
+        planStake(level, bell, p, w, 24000); // a day to set it
+        LifeState.save();
+        return null;
+    }
+
+    /** A building Plan given up before its stake was set: the village stops waiting. */
+    static void dropWish(String vk, String player) {
+        Wish w = LifeState.data.wishes.get(vk);
+        if (w != null && player.equals(w.by)) {
+            w.stakeUntil = 0;
+            LifeState.save();
+        }
+    }
+
     /** Hands the Advisor a stake for their requested building; the village holds off five minutes for it. */
     static void planStake(ServerLevel level, BlockPos bell, ServerPlayer p, Wish w) {
-        w.stakeUntil = level.getGameTime() + 6000;
+        planStake(level, bell, p, w, 6000);
+    }
+
+    static void planStake(ServerLevel level, BlockPos bell, ServerPlayer p, Wish w, long wait) {
+        w.stakeUntil = level.getGameTime() + wait;
         LifeState.save();
         ItemStack s = new ItemStack(ModItems.BUILDERS_STAKE.get());
         String what = w.what.replaceFirst("^an? ", "");
         s.set(DataComponents.CUSTOM_NAME, Component.literal("Builder's Stake (" + titleCase(what) + ")").setStyle(Style.EMPTY.withItalic(false).withColor(ChatFormatting.GOLD)));
         s.set(DataComponents.LORE, new ItemLore(List.of(
                 Component.literal("Right-click the ground where you want it.").withStyle(ChatFormatting.GRAY),
-                Component.literal("The village waits five minutes for you.").withStyle(ChatFormatting.GRAY))));
+                Component.literal(wait >= 24000 ? "The village waits a day for you." : "The village waits five minutes for you.")
+                        .withStyle(ChatFormatting.GRAY))));
         s.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
         CustomData.update(DataComponents.CUSTOM_DATA, s, t -> {
             t.putString(PLAN, vkey(level, bell));
@@ -3272,6 +3548,47 @@ final class Builds {
             }
         }
         return n;
+    }
+
+    /**
+     * The post and light most used in a world village's own buildings (its fences or walls, its torches or
+     * lanterns), from their plans: {post, light}, either null if it has none.
+     */
+    static String[] lightStyle(ServerLevel level, BlockPos bell) {
+        Map<String, Integer> posts = new HashMap<>(), lights = new HashMap<>();
+        var start = Crimes.village(level, bell);
+        if (start != null) {
+            for (var piece : start.getPieces()) {
+                if (!(piece instanceof net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece pp)) {
+                    continue;
+                }
+                var m = ELEMENT.matcher(pp.getElement().toString());
+                if (!m.find()) {
+                    continue;
+                }
+                Tpl t = tpl(level, m.group(1));
+                if (t == null) {
+                    continue;
+                }
+                for (BlockState s : t.states) {
+                    Block bl = s.getBlock();
+                    if (bl instanceof net.minecraft.world.level.block.FenceBlock || bl instanceof net.minecraft.world.level.block.WallBlock) {
+                        posts.merge(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(bl).toString(), 1, Integer::sum);
+                    } else if (bl == Blocks.TORCH || bl == Blocks.WALL_TORCH) {
+                        lights.merge("minecraft:torch", 1, Integer::sum);
+                    } else if (bl == Blocks.SOUL_TORCH || bl == Blocks.SOUL_WALL_TORCH) {
+                        lights.merge("minecraft:soul_torch", 1, Integer::sum);
+                    } else if (bl instanceof net.minecraft.world.level.block.LanternBlock) {
+                        lights.merge(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(bl).toString(), 1, Integer::sum);
+                    }
+                }
+            }
+        }
+        return new String[] {top(posts), top(lights)};
+    }
+
+    private static String top(Map<String, Integer> m) {
+        return m.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(null);
     }
 
     /** "Intact", "Damaged", "In ruins", "Mostly gone", or "Not seen lately". */
@@ -5208,6 +5525,7 @@ final class Builds {
             Build b = start(level, x.bell(), sp.id(), sp.t(), sp.r(), sp.ox(), s.oy(), sp.oz(), styleOf(level, x.bell()), "", "");
             b.role = x.w().role;
             LifeState.data.wishes.remove(x.vk());
+            PlanNotices.staked(level, p, b);
             LifeState.save();
             held.shrink(1);
             level.playSound(null, at, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 1f, 0.8f);

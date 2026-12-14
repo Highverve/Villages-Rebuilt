@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "villages_rebuilt:item/surveyors_stake"
+  }
+}
