@@ -138,6 +138,8 @@ final class LifeState {
         java.util.Map<String, Lights.Book> lights = new java.util.HashMap<>();
         /** Roads surveyed (village key ">" RoadWeaver's x,z of the other end): not posted again. */
         java.util.List<String> surveyed = new java.util.ArrayList<>();
+        /** Scaffolding up at buildings going up: build id → dimension|packed position of each piece (see Scaffolds). */
+        java.util.Map<String, java.util.List<String>> scaffolds = new java.util.HashMap<>();
         /** The data-file ids of the traders who died. */
         java.util.List<String> formerTraderKeys = new java.util.ArrayList<>();
         java.util.List<String> formerTraders = new java.util.ArrayList<>();

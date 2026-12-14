@@ -323,6 +323,36 @@ final class Calendar {
         FireworkRocketEntity fr = new FireworkRocketEntity(level, at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5, rocket);
         level.addFreshEntity(fr);
         Crowd.launched(level, bell, fr);
+        if (RNG.nextInt(3) > 0) {
+            confetti(level, bell);
+        }
+    }
+
+    /**
+     * With Supplementaries: a villager in the square pops a confetti popper into the air (its sound, and a burst of its
+     * confetti; no litter left on the ground).
+     */
+    private static void confetti(ServerLevel level, BlockPos bell) {
+        var type = net.minecraft.core.registries.BuiltInRegistries.PARTICLE_TYPE.get(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("supplementaries", "confetti"));
+        if (!(type instanceof net.minecraft.core.particles.SimpleParticleType conf)) {
+            return; // no Supplementaries
+        }
+        List<net.minecraft.world.entity.npc.Villager> here = level.getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class,
+                new net.minecraft.world.phys.AABB(bell).inflate(16, 6, 16), v -> v.isAlive() && !v.isSleeping());
+        if (here.isEmpty()) {
+            return;
+        }
+        var v = here.get(RNG.nextInt(here.size()));
+        double x = v.getX(), y = v.getEyeY() + 0.4, z = v.getZ();
+        var sound = net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.get(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("supplementaries", "item.confetti_popper"));
+        level.playSound(null, x, y, z, sound != null ? sound : net.minecraft.sounds.SoundEvents.FIREWORK_ROCKET_BLAST,
+                net.minecraft.sounds.SoundSource.NEUTRAL, 1f, 0.9f + RNG.nextFloat() * 0.2f);
+        for (int i = 0; i < 40; i++) { // count 0: each one flies off with its own speed, up and out
+            level.sendParticles(conf, x, y, z, 0, (RNG.nextDouble() - 0.5) * 0.5, 0.4 + RNG.nextDouble() * 0.5,
+                    (RNG.nextDouble() - 0.5) * 0.5, 1.0);
+        }
     }
 
     // ---- events

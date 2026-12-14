@@ -1,5 +1,11 @@
 # Village Voices changelog
 
+## Unreleased
+
+- Writes the librarian's books (Villages: Rebuilt's Request Book): a short book of about three pages on whatever you ask for, under a title of a few words (a long title is asked for again, shorter).
+- Arguments about a vote are logged with the model's verdict.
+- Judges your arguments to villagers about a coming vote (Villages: Rebuilt's Vote reply): which side they push and whether it's a strong, fair, weak or rude point.
+
 ## 1.1.1
 
 ### Highlights

@@ -115,6 +115,41 @@ public final class VillagesRebuiltApi {
     }
 
     private static Asker asker;
+
+    /** Client side: judges a player's argument to a villager about a vote (Village Voices does, with its model). */
+    public interface Arguer {
+        /**
+         * Judges the argument; {@code then} gets "side:grade" on the client thread (side 1 for, -1 against, 0 neither;
+         * grade strong, fair, weak or rude; "0:x" when it couldn't be judged). False when it can't be judged at all.
+         */
+        boolean argue(String issue, String facts, String said, java.util.function.Consumer<String> then);
+    }
+
+    private static Arguer arguer;
+
+    /** Client side: writes a librarian's book on a subject (Village Voices does, with its model). */
+    public interface Writer {
+        /** Writes it; {@code then} gets "title\fpage\fpage..." on the client thread ("" if it failed). False if it can't. */
+        boolean write(String author, String subject, java.util.function.Consumer<String> then);
+    }
+
+    private static Writer writer;
+
+    public static void setWriter(Writer w) {
+        writer = w;
+    }
+
+    public static Writer writer() {
+        return writer;
+    }
+
+    public static void setArguer(Arguer a) {
+        arguer = a;
+    }
+
+    public static Arguer arguer() {
+        return arguer;
+    }
     /** Client side: the entity id of whoever the talk box is open with (-1: none), and where their answers go. */
     private static volatile int talkBox = -1;
     private static java.util.function.BiConsumer<Mob, String> replies;

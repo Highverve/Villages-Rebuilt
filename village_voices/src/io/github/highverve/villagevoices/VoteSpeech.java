@@ -73,6 +73,39 @@ final class VoteSpeech {
         }, FAST).thenAccept(v -> on.execute(() -> then.accept(v)));
     }
 
+    /**
+     * A player's argument to a villager about today's vote, judged by the model: which way it pushes and how good a
+     * point it is, given the village's situation. "side:grade" comes back on the client thread ("0:x" if it fails).
+     */
+    static boolean argue(String issue, String facts, String said, java.util.function.Consumer<String> then) {
+        if (!Ai.enabled()) {
+            return false;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                String r = Ai.now(List.of(new Ai.Msg("system", "You judge an argument a player makes to a villager,"
+                        + " trying to sway how they vote on a village matter. Reply with exactly two words. First, which way"
+                        + " the argument pushes: FOR (vote yes), AGAINST (vote no), or NEITHER. Second, how good it is: STRONG"
+                        + " (a sound, relevant point that fits the facts), FAIR (a reasonable point), WEAK (vague, beside the"
+                        + " point, or against the facts), or RUDE (insults, threats, or a bribe). Be a fair but sceptical"
+                        + " judge: most arguments are FAIR or WEAK. Example: FOR FAIR"),
+                        new Ai.Msg("user", "The vote: " + issue + "\nFacts: " + facts + "\nThe player says: \"" + said + "\"")), 10);
+                String w = r.toUpperCase(Locale.ROOT);
+                int side = w.contains("AGAINST") ? -1 : w.contains("FOR") ? 1 : 0;
+                String grade = w.contains("STRONG") ? "strong" : w.contains("FAIR") ? "fair" : w.contains("RUDE") ? "rude"
+                        : w.contains("WEAK") ? "weak" : "x";
+                VillageVoices.LOG.info("[village_voices] argument on \"{}\": \"{}\" -> model said \"{}\" ({}:{})", issue, said,
+                        r.trim(), side, grade);
+                return side + ":" + grade;
+            } catch (Exception e) {
+                VillageVoices.LOG.info("[village_voices] argument on \"{}\" couldn't be judged: {}", issue, e.toString());
+                return "0:x";
+            }
+        }, FAST).thenAccept(v -> mc.execute(() -> then.accept(v)));
+        return true;
+    }
+
     /** Playing on a server (not this computer's own world)? Then answers go to it as a /villagesrebuilt command. */
     private static boolean remote() {
         Minecraft mc = Minecraft.getInstance();

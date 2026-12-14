@@ -86,6 +86,10 @@ public final class VillagesRebuilt {
                 Jails::onDamage);
         bus.addListener(EventPriority.LOWEST, false, net.neoforged.neoforge.event.level.BlockEvent.BreakEvent.class,
                 Jails::onBreak);
+        bus.addListener(EventPriority.HIGH, false, net.neoforged.neoforge.event.level.BlockEvent.BreakEvent.class,
+                Scaffolds::onBreak);
+        bus.addListener(EventPriority.NORMAL, false, net.neoforged.neoforge.event.level.ExplosionEvent.Detonate.class,
+                Scaffolds::onExplode);
         bus.addListener(EventPriority.NORMAL, false, LivingDeathEvent.class, Zombies.deferred(Jails::onDeath));
         bus.addListener(EventPriority.LOW, false, net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Pre.class,
                 Jails::onMobDamage);
@@ -264,6 +268,8 @@ public final class VillagesRebuilt {
             Auxiliary.clear();
             Threats.clear();
             Hordes.clear();
+            Maps.clear();
+            Scaffolds.clear();
             GolemMending.clear();
             Neighbours.clear();
             Crowd.clear();
@@ -281,6 +287,8 @@ public final class VillagesRebuilt {
             timed("Threats.tick", () -> Threats.tick(e.getServer()));
             timed("Hordes.tick", () -> Hordes.tick(e.getServer()));
             timed("Tolls.tick", () -> Tolls.tick(e.getServer()));
+            timed("Maps.tick", () -> Maps.tick(e.getServer()));
+            timed("Scaffolds.tick", () -> Scaffolds.tick(e.getServer()));
             timed("Orders.tick", () -> Orders.tick(e.getServer()));
             timed("Gifts.tick", () -> Gifts.tick(e.getServer()));
             timed("Guards.tick", () -> Guards.tick(e.getServer()));

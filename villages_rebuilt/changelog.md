@@ -1,6 +1,19 @@
 # Villages: Rebuilt changelog
 
 ## Unreleased
+- **Villager services:** many villagers now do things for you for a few emeralds, under a new **Services** reply. Prices follow how much work it is, a little cheaper the more they like you; the village's tax share goes to the Treasury, and using a service warms them to you (once a day).
+  - **Armourer:** repairs your Helm, Chest, Legs, Boots, or Everything at once. **Weaponsmith:** the weapon in hand (vanilla weapons only). **Toolsmith:** pickaxes, shovels, hoes, shears, flint and steel. **Fisherman:** fishing rods. **Leatherworker:** leather armour, and elytra at master rank.
+  - Enchanted gear needs a journeyman or better; netherite needs a master.
+  - **Cleric:** a blessing of golden hearts, 1 at novice up to 3 at master, once a day. **Butcher:** a hearty meal that fills you up.
+  - **Librarian:** renames what's in your hand (no anvil, no levels), and with Village Voices finds you a book on any subject you ask for ("Let me see if I have that book..." while they look). Text that doesn't fit a page carries onto the next.
+  - **Cartographer:** each day charts the structures within 512 blocks and sells maps to the nearest two or three.
+  - More Villagers' Miner, Forester, Hunter and Explorer offer services too. Which trades offer what is in `config/villages_rebuilt/services.json`, so other mods' professions can be added.
+  - No services while you owe a fine or a repair bill, on a horde night, or mid-fight.
+- New buildings going up have scaffolding at their four corners until they're finished. It can't be broken.
+- With Supplementaries, villagers pop confetti poppers during the Founders' Day fireworks.
+- **Swaying a vote:** on a vote day, every villager who may vote has a **Vote** reply listing the day's matters. Pick one to hear how they mean to vote ("I may vote against it.", "I'm undecided."), with a red-to-green bar showing where they lean. With Village Voices you can **Argue** your case in words: a good point moves them, a weak one doesn't, a rude one sets them against you. One argument per villager per matter each day.
+- At the bell, your vote sways the villagers who vote after you, by how well they regard you and your standing (up to 20%; a villager who dislikes you is pushed the other way). A fine gift that day (emeralds, gold, diamonds, cake, golden apples and the like) makes them 10% more open to your side. All of one player's sway on a villager is capped at 30%.
+- Whoever proposes a vote now always votes for it: a villager proposer is called to the bell from wherever they are, and a player proposer's aye is cast for them.
 - **Village lights:** once its palisade is finished (or from its second day, with none), a village's builders put up 5-10 lights on posts in its darkest open corners, off its paths, doors and fields and at least 12 blocks apart, so monsters don't spawn inside. Each is a post of the village's own most common fence or wall with its most common torch or lantern on top (a torch if it has none). These first ones are free.
 - A new vote, **More Lights** (Votes > Construct a Building), adds 2-5 more, paid from Supplies: a post (or a plank) and a torch or lantern (or a coal) each. Villagers call it themselves after two horde nights in four days, every few days at most.
 - Setting: Village Lights (on by default).

@@ -114,6 +114,8 @@ final class Votes {
     private static final String[] TRAIT_NAMES = {"cautious", "frugal", "loyal", "kind", "bold", "stern"};
 
     static void clear() {
+        ARGUED.clear();
+        FAVOUR.clear();
         LIVE.clear();
         GATHERED.clear();
         ASKING.clear();
@@ -346,11 +348,19 @@ final class Votes {
         }
     }
 
-    /** How this villager (or guard) votes on the item. */
+    /** How this villager (or guard) votes on the item, with no player's sway (a vote decided quietly). */
     private static boolean judge(ServerLevel level, BlockPos bell, Mob v, Proposal pr, Item it) {
+        return lean(level, bell, v, pr, it) > 0;
+    }
+
+    /**
+     * How this villager leans on the item, before any player's sway: above 0 is for. Each point is about a percent of
+     * the way along the intention bar (-50 to 50); the proposer, and one the item is about, are settled (100).
+     */
+    private static double lean(ServerLevel level, BlockPos bell, Mob v, Proposal pr, Item it) {
         String me = v.getUUID().toString();
         if (!pr.byPlayer && pr.by.equals(me)) {
-            return true;
+            return 100;
         }
         double s = need(level, bell, it);
         // who's asking
@@ -369,7 +379,7 @@ final class Votes {
         switch (it.kind) {
             case "banish", "title" -> {
                 if (it.subject.equals(me)) {
-                    return it.kind.equals("title");
+                    return it.kind.equals("title") ? 100 : -100;
                 }
                 int b = bond(v, mob(level, it.subject));
                 s += it.kind.equals("banish") ? (b > 0 ? -40 : b < 0 ? 20 : 0) : (b > 0 ? 15 : b < 0 ? -15 : 0);
@@ -411,7 +421,207 @@ final class Votes {
         // and a little of their mood that day
         long seed = v.getUUID().getMostSignificantBits() ^ (level.getDayTime() / 24000L) * 31 ^ it.label.hashCode();
         s += new java.util.Random(seed).nextInt(21) - 10;
-        return s > 0;
+        return s;
+    }
+
+    // ---------------------------------------------------------------- players' sway
+
+    /** Arguments made before the vote: "day|villager|item" → player → the points it was worth (one per player). */
+    private static final Map<String, Map<UUID, Integer>> ARGUED = new HashMap<>();
+    /** Villagers given something fine on a vote day: "day|villager|player". */
+    private static final Set<String> FAVOUR = new HashSet<>();
+    /** The most all of one player's sway can move one villager. */
+    static final int SWAY_CAP = 30;
+
+    private static String itemKey(Item it) {
+        return it.kind + ":" + it.arg + ":" + it.subject;
+    }
+
+    private static long today(ServerLevel level) {
+        return level.getDayTime() / 24000L;
+    }
+
+    /** Yesterday's arguments and favours are forgotten. */
+    private static void forgetOld(ServerLevel level) {
+        String pre = today(level) + "|";
+        ARGUED.keySet().removeIf(k -> !k.startsWith(pre));
+        FAVOUR.removeIf(k -> !k.startsWith(pre));
+    }
+
+    /**
+     * How far the players move this villager on the item: each one's vote (if they've cast it, by how the villager
+     * regards them and their standing, up to 20, and away from it when they're disliked), their argument (up to 12),
+     * and a gift that day (10, toward the side they've taken); 30 at most from any one player.
+     */
+    private static double sway(ServerLevel level, BlockPos bell, Mob v, Item it, Map<UUID, Integer> cast) {
+        long day = today(level);
+        Map<UUID, Integer> argued = ARGUED.getOrDefault(day + "|" + v.getUUID() + "|" + itemKey(it), Map.of());
+        Set<UUID> who = new HashSet<>(argued.keySet());
+        if (cast != null) {
+            for (Map.Entry<UUID, Integer> en : cast.entrySet()) {
+                if (en.getValue() != 0 && level.getServer().getPlayerList().getPlayer(en.getKey()) != null) {
+                    who.add(en.getKey());
+                }
+            }
+        }
+        double total = 0;
+        for (UUID id : who) {
+            int c = cast == null ? 0 : cast.getOrDefault(id, 0);
+            int a = argued.getOrDefault(id, 0);
+            double x = a;
+            ServerPlayer p = level.getServer().getPlayerList().getPlayer(id);
+            if (c != 0 && p != null) {
+                x += c * Math.max(-20, Math.min(20, Regard.get(v, p) * 0.12 + Standing.get(level, bell, p) * 0.08));
+            }
+            int dir = c != 0 ? c : Integer.signum(a);
+            if (dir != 0 && FAVOUR.contains(day + "|" + v.getUUID() + "|" + id)) {
+                x += 10 * dir;
+            }
+            total += Math.max(-SWAY_CAP, Math.min(SWAY_CAP, x));
+        }
+        return total;
+    }
+
+    /** An item on today's vote, with the proposal it's part of. */
+    record Due(Proposal pr, Item it) {
+    }
+
+    /** What the village votes on today (empty when there's no vote today, or it's been and gone). */
+    static List<Due> todays(ServerLevel level, BlockPos bell) {
+        if (bell == null) {
+            return List.of();
+        }
+        Session s = LIVE.get(Builds.vkey(level, Crimes.main(level, bell)));
+        List<Proposal> prs;
+        if (s != null) {
+            prs = s.prs;
+        } else {
+            long day = today(level), tod = level.getDayTime() % 24000L;
+            if (tod > voteTime(level, bell) + 3000) {
+                return List.of();
+            }
+            prs = scheduled(book(level, bell)).stream().filter(x -> x.day == day).toList();
+        }
+        List<Due> out = new ArrayList<>();
+        for (Proposal pr : prs) {
+            for (Item it : pr.items) {
+                out.add(new Due(pr, it));
+            }
+        }
+        return out;
+    }
+
+    /** Is there a vote today this villager may take part in (so they'll talk about it)? */
+    static boolean talksVote(ServerLevel level, BlockPos bell, Mob v) {
+        return bell != null && !v.isBaby() && Laws.mayVote(level, bell, v) && !todays(level, bell).isEmpty();
+    }
+
+    /** Where they stand on today's item n: {what they say (no "~"), the bar's notch -50..50}, or null. */
+    static Object[] intention(ServerLevel level, BlockPos bell, Mob v, int n) {
+        List<Due> d = todays(level, bell);
+        if (n < 0 || n >= d.size()) {
+            return null;
+        }
+        Due x = d.get(n);
+        Session s = LIVE.get(Builds.vkey(level, Crimes.main(level, bell)));
+        boolean now = s != null && s.pr == x.pr() && s.idx >= 0 && s.idx < x.pr().items.size() && s.pr.items.get(s.idx) == x.it();
+        double sc = lean(level, bell, v, x.pr(), x.it()) + sway(level, bell, v, x.it(), now ? s.cast : null);
+        int bar = (int) Math.round(Math.max(-50, Math.min(50, sc)));
+        java.util.Random r = new java.util.Random();
+        String line;
+        if (!x.it().result.isEmpty()) {
+            line = "That's been settled: " + x.it().result.toLowerCase(java.util.Locale.ROOT) + ".";
+        } else if (now && s.cast.containsKey(v.getUUID())) {
+            line = s.cast.get(v.getUUID()) > 0 ? "I voted aye." : "I voted nay.";
+        } else if (!x.pr().byPlayer && x.pr().by.equals(v.getUUID().toString())) {
+            line = "I proposed it. Of course I'm for it.";
+        } else if (sc >= 100 || sc <= -100) {
+            line = sc > 0 ? "It's about me. I'm for it, naturally." : "Vote against myself? Hardly.";
+        } else {
+            String[][] say = {
+                    {"I'll vote against it.", "Not a chance. I'm against it.", "I'm against it, and that's that."},
+                    {"I may vote against it.", "I'm not sure about it. Leaning against.", "I don't much like it."},
+                    {"I'm undecided.", "I haven't made up my mind.", "I could go either way."},
+                    {"I may vote for it.", "I'm leaning towards it.", "I think I'm for it."},
+                    {"I'll vote for it.", "I'm for it, no question.", "Aye, I'm for it."}};
+            int band = sc <= -30 ? 0 : sc < -10 ? 1 : sc <= 10 ? 2 : sc < 30 ? 3 : 4;
+            line = say[band][r.nextInt(3)];
+        }
+        return new Object[] {line, bar};
+    }
+
+    /** What the model is told when judging an argument to this villager: the village's situation, and who they are. */
+    static String facts(ServerLevel level, BlockPos bell, Mob v, int n) {
+        List<Due> d = todays(level, bell);
+        if (n < 0 || n >= d.size()) {
+            return "";
+        }
+        Due x = d.get(n);
+        StringBuilder sb = new StringBuilder();
+        sb.append("Proposed by ").append(x.pr().byName).append(". The village has ").append(Treasury.balance(level, bell))
+                .append(" emeralds in its treasury").append(Threats.active(level, bell) ? " and is under threat" : ", no threat")
+                .append(", and ").append(Math.max(0, free(level, bell))).append(" free beds.");
+        Set<String> tr = traits(v);
+        if (!tr.isEmpty()) {
+            sb.append(" This villager is ").append(String.join(", ", tr)).append(".");
+        }
+        return sb.toString().replace('|', '/');
+    }
+
+    /** Has this player argued item n with this villager today? */
+    static boolean argued(ServerLevel level, BlockPos bell, Mob v, ServerPlayer p, int n) {
+        List<Due> d = todays(level, bell);
+        return n >= 0 && n < d.size() && ARGUED.getOrDefault(today(level) + "|" + v.getUUID() + "|" + itemKey(d.get(n).it()),
+                Map.of()).containsKey(p.getUUID());
+    }
+
+    /**
+     * A player's argument about item n, as the model judged it: side 1 for, -1 against, 0 neither; grade strong, fair,
+     * weak or rude ("x": it couldn't be judged). What the villager says to it (no "~").
+     */
+    static String argue(ServerLevel level, BlockPos bell, Mob v, ServerPlayer p, int n, int side, String grade) {
+        List<Due> d = todays(level, bell);
+        if (n < 0 || n >= d.size() || !d.get(n).it().result.isEmpty()) {
+            return "It's too late for that now.";
+        }
+        if (grade.equals("x")) {
+            return "I'm not sure what you mean.";
+        }
+        forgetOld(level);
+        Map<UUID, Integer> m = ARGUED.computeIfAbsent(today(level) + "|" + v.getUUID() + "|" + itemKey(d.get(n).it()),
+                k -> new HashMap<>());
+        if (m.containsKey(p.getUUID())) {
+            return "You've made your case. I'll think on it.";
+        }
+        side = Integer.signum(side);
+        int pts = switch (grade) {
+            case "strong" -> 12 * side;
+            case "fair" -> 6 * side;
+            case "rude" -> -5 * side;
+            default -> 0;
+        };
+        double before = lean(level, bell, v, d.get(n).pr(), d.get(n).it()) + sway(level, bell, v, d.get(n).it(), null);
+        m.put(p.getUUID(), pts);
+        VillagesRebuilt.LOG.info("[villages_rebuilt] {} argued with {} on \"{}\": {} {} = {} points; leaning {} -> {}",
+                p.getName().getString(), v.getName().getString(), d.get(n).it().label, side > 0 ? "for" : side < 0 ? "against"
+                        : "neither", grade, pts, Math.round(before), Math.round(before + pts));
+        java.util.Random r = new java.util.Random();
+        if (grade.equals("rude")) {
+            return r.nextBoolean() ? "Mind your tongue." : "Is that how you'd win me over?";
+        }
+        if (pts == 0) {
+            return r.nextBoolean() ? "That doesn't change my mind." : "I'm not convinced.";
+        }
+        return grade.equals("strong") ? (r.nextBoolean() ? "That's a good point." : "Hm. You may be right.")
+                : (r.nextBoolean() ? "There's something in that." : "I'll grant you that.");
+    }
+
+    /** Something fine given on a vote day: the villager is more open to the giver's side today. */
+    static void favour(ServerLevel level, BlockPos bell, Mob v, ServerPlayer p) {
+        if (!todays(level, bell).isEmpty()) {
+            forgetOld(level);
+            FAVOUR.add(today(level) + "|" + v.getUUID() + "|" + p.getUUID());
+        }
     }
 
     // ---------------------------------------------------------------- effects
@@ -892,7 +1102,14 @@ final class Votes {
      */
     private static void gather(ServerLevel level, Session s, long ticks) {
         java.util.Random rng = new java.util.Random();
-        for (Mob m : able(level, s.bell, 96)) {
+        List<Mob> called = able(level, s.bell, 96);
+        for (Proposal pr : s.prs) { // whoever called a vote comes to it, however far off or busy
+            Mob by = pr.byPlayer ? null : mob(level, pr.by);
+            if (by != null && by.isAlive() && !by.isSleeping() && !fighting(by) && !called.contains(by)) {
+                called.add(by);
+            }
+        }
+        for (Mob m : called) {
             if (!Laws.mayVote(level, s.bell, m)) {
                 continue; // no say in it: they get on with their day
             }
@@ -1045,15 +1262,27 @@ final class Votes {
         v.removeIf(m -> !Laws.mayVote(level, s.bell, m));
         Mob elder = Elder.elder(level, s.bell);
         Mob by = s.pr.byPlayer ? null : mob(level, s.pr.by);
-        boolean elderHere = v.remove(elder), byHere = v.remove(by);
+        boolean elderHere = v.remove(elder);
+        v.remove(by);
+        boolean byHere = by != null && by.isAlive() && !by.isSleeping() && Laws.mayVote(level, s.bell, by);
         Collections.shuffle(v);
         if (byHere) {
-            v.add(0, by);
+            if (atBell(by, s.bell)) {
+                v.add(0, by); // the proposer speaks first
+            } else {
+                v.add(by); // still on the way: they speak near the end
+            }
         }
         if (elderHere) {
             v.add(elder);
         }
         s.voters = v;
+        if (s.pr.byPlayer) { // a player who proposed it is for it
+            ServerPlayer pp = player(level, s.pr.by);
+            if (pp != null && present(level, s.bell).contains(pp) && Laws.mayVote(level, s.bell, pp)) {
+                s.cast.put(pp.getUUID(), 1);
+            }
+        }
         String reader = Rank.elderName(level, s.bell);
         int n = s.pr.items.size();
         String lead = n == 1 ? "" : s.idx == 0 ? "First, " : s.idx == n - 1 ? "And last, " : "Next, ";
@@ -1133,7 +1362,7 @@ final class Votes {
             if (!m.isAlive() || fighting(m) || m.isSleeping() || !atBell(m, s.bell)) {
                 continue; // called away, or never made it to the bell: no vote
             }
-            boolean yes = judge(level, s.bell, m, s.pr, it);
+            boolean yes = lean(level, s.bell, m, s.pr, it) + sway(level, s.bell, m, it, s.cast) > 0;
             s.cast.put(m.getUUID(), yes ? 1 : -1);
             java.util.Random r = new java.util.Random(m.getUUID().getLeastSignificantBits() + s.idx);
             speak(level, s.bell, m.getName().getString(), m, yes ? AYE[r.nextInt(AYE.length)] : NAY[r.nextInt(NAY.length)]);
@@ -1263,7 +1492,8 @@ final class Votes {
                 replies.add(new String[] {"vote:yes", "Yes", why});
                 replies.add(new String[] {"vote:no", "No", why});
             } else {
-                String done = mine == null ? "" : mine > 0 ? "You said aye" : mine < 0 ? "You said nay" : "You kept quiet";
+                String done = mine == null ? "" : mine > 0 && mine(s.pr, p) ? "You proposed it" : mine > 0 ? "You said aye"
+                        : mine < 0 ? "You said nay" : "You kept quiet";
                 replies.add(new String[] {"vote:yes", "Yes", done});
                 replies.add(new String[] {"vote:no", "No", done});
                 replies.add(new String[] {"vote:silent", "Stay Silent", done});

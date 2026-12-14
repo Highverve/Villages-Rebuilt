@@ -84,6 +84,15 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
     private int amountRow = -1, amount = 1, amountMax = 1;
     private int minusX = -1, plusX = -1, stepY;
 
+    /** On a vote-intention page: {issue, facts} to judge an argument by (null elsewhere); the bar's notch, and where it's drawn. */
+    private String[] argue;
+    private boolean bar;
+    private float notch, notchAt = Float.NaN;
+    private static final int BAR_H = 12;
+    /** A service asked for in words: "name" (a new name for what's in hand) or "book" (a subject); null otherwise. */
+    private String typed;
+    private boolean focusLine;
+
     private VillagesRebuiltDialogueScreen(Net.Talk t) {
         super(Component.literal(t.name()));
         page(t);
@@ -202,6 +211,44 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
         words = a != null && m != null && a.available(m) && !ids.contains("vote:leave") && !ids.contains("toll:leave"); // no typing at a vote or the toll
         if (!words && ids.contains("riddle")) { // a riddle is asked in words: only with Village Voices
             int i = ids.indexOf("riddle");
+            ids.remove(i);
+            labels.remove(i);
+            tips.remove(i);
+            icons.remove(i);
+        }
+        // a villager's intention on a vote: the bar, and an argument made on the line (Village Voices judges it)
+        argue = null;
+        bar = false;
+        for (String id : ids) {
+            if (id.startsWith("vint:back|")) {
+                String[] parts = id.split("\\|", 3);
+                argue = new String[] {parts.length > 1 ? parts[1] : "", parts.length > 2 ? parts[2] : ""};
+                bar = true;
+                notch = Math.max(-50, Math.min(50, t.regard()));
+                if (Float.isNaN(notchAt)) {
+                    notchAt = notch;
+                }
+            }
+        }
+        if (!bar) {
+            notchAt = Float.NaN;
+        }
+        typed = ids.contains("svc:back|name") ? "name" : ids.contains("svc:back|book") ? "book" : null;
+        if ("name".equals(typed)) {
+            words = true; // a name is typed, Village Voices or not
+        }
+        if (typed != null && words) {
+            focusLine = true;
+        }
+        if ((!words || VillagesRebuiltApi.writer() == null) && ids.contains("svc:book")) { // a book is asked for in words
+            int i = ids.indexOf("svc:book");
+            ids.remove(i);
+            labels.remove(i);
+            tips.remove(i);
+            icons.remove(i);
+        }
+        if ((!words || VillagesRebuiltApi.arguer() == null) && ids.contains("vint:argue")) { // argued in words only
+            int i = ids.indexOf("vint:argue");
             ids.remove(i);
             labels.remove(i);
             tips.remove(i);
@@ -371,6 +418,26 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
 
     private void send() {
         String said = edit == null ? "" : edit.getValue().replaceAll("\\s+", " ").trim();
+        if ("name".equals(typed) && !said.isEmpty() && !waiting) {
+            edit.setValue("");
+            waiting = true;
+            Net.answer(new Net.Chosen("talk", "svcname:" + said, "", false));
+            return;
+        }
+        VillagesRebuiltApi.Writer wr = VillagesRebuiltApi.writer();
+        if ("book".equals(typed) && wr != null && !said.isEmpty() && asked == 0) {
+            edit.setValue("");
+            answer = null;
+            line = "Let me see if I have that book...";
+            asked = Util.getMillis();
+            if (!wr.write(talk.name(), said, r -> {
+                asked = 0;
+                Net.answer(new Net.Chosen("talk", "svcbook:" + r, "", false));
+            })) {
+                asked = 0;
+            }
+            return;
+        }
         Mob m = speaker();
         VillagesRebuiltApi.Asker a = VillagesRebuiltApi.asker();
         if (said.isEmpty() || m == null || a == null || asked > 0) {
@@ -380,6 +447,17 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
         edit.setValue("");
         answer = null;
         asked = Util.getMillis();
+        VillagesRebuiltApi.Arguer ar = VillagesRebuiltApi.arguer();
+        if (argue != null && ar != null) {
+            // an argument about the vote: judged, and the villager answers it (and the bar moves) from the server
+            if (!ar.argue(argue[0], argue[1], said, r -> {
+                asked = 0;
+                Net.answer(new Net.Chosen("talk", "vargue:" + r, "", false));
+            })) {
+                asked = 0;
+            }
+            return;
+        }
         if (!a.ask(m, said, h)) {
             asked = 0;
             answered = true; // taken another way (a fine settled): the talk ends without a goodbye
@@ -486,6 +564,10 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
         long now = Util.getMillis();
+        if (focusLine && edit != null) {
+            focusLine = false;
+            setFocused(edit); // a name or a subject: straight onto the line
+        }
         turn();
         float dt = Math.min(100, now - lastFrame);
         lastFrame = now;
@@ -533,7 +615,7 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
         }
         int n = ids.size();
         int body = n * ROW + (edit != null ? 4 + rowHeight() : 0);
-        float h = PAD + 10 + lines * 10 + 6 + body + PAD - 2;
+        float h = PAD + 10 + lines * 10 + 6 + (bar ? BAR_H : 0) + body + PAD - 2;
         bh = Float.isNaN(bh) ? h : bh + (h - bh) * clamp01(dt / 80f);
         int hh = Math.round(bh);
 
@@ -602,6 +684,9 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
             }
         }
         int ry = y + hh - PAD + 2 - body;
+        if (bar && wordsIn > 0.02f) {
+            renderBar(g, x, ry - BAR_H - 2, wordsIn, dt);
+        }
 
         // which reply is under the mouse
         int hover = -1;
@@ -677,6 +762,23 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
     }
 
     /** The count on a counted gift's row, right-aligned: [-] 5 [+]. */
+    /** Five segments, red to green, and a notch where they lean (sliding when an argument moves them). */
+    private void renderBar(GuiGraphics g, int x, int top, float in, float dt) {
+        int[] cols = {0xD84A4A, 0xE0903C, 0xE0D050, 0xA0D050, 0x5CC060};
+        int x0 = x + PAD, w = W - PAD * 2, seg = (w - 4) / 5, al = Math.max(4, (int) (in * 0xD0)) << 24;
+        int y0 = top + 4;
+        for (int i = 0; i < 5; i++) {
+            int sx = x0 + i * (seg + 1);
+            g.fill(sx, y0, sx + seg, y0 + 4, al | cols[i]);
+        }
+        notchAt += (notch - notchAt) * clamp01(dt / 250f);
+        int full = seg * 5 + 4;
+        int nx = x0 + Math.round((notchAt + 50) / 100f * (full - 1));
+        int na = Math.max(4, (int) (in * 255)) << 24;
+        g.fill(nx - 1, y0 - 3, nx + 2, y0 + 7, na | 0x202020);
+        g.fill(nx, y0 - 2, nx + 1, y0 + 6, na | 0xFFFFFF);
+    }
+
     private void renderAmount(GuiGraphics g, int x, int top, float in, int mouseX, int mouseY) {
         int al = Math.max(4, (int) (in * 255)) << 24;
         plusX = x + W - PAD - 10;
@@ -888,6 +990,10 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
 
     private void pick(int i) {
         if (waiting || i < 0 || i >= ids.size() || !tips.get(i).isEmpty() || Util.getMillis() - pageAt < REPLY_DELAY) {
+            return;
+        }
+        if (ids.get(i).equals("vint:argue") && edit != null) {
+            setFocused(edit); // the argument is made on the line
             return;
         }
         if (ids.get(i).equals("riddle") && edit != null) {

@@ -51,6 +51,8 @@ public final class VillageVoices {
         if (VR) {
             VillagesRebuiltApi.setListener(Reactions::onEvent);
             VillagesRebuiltApi.setCatchWords(m -> Voice.ownSound(m.getUUID())); // the talk box's "Hrm." and "Pah!"
+            VillagesRebuiltApi.setArguer(VoteSpeech::argue); // arguments to a villager about a vote, judged
+            VillagesRebuiltApi.setWriter(Books::write); // the librarian's books
             VillagesRebuiltApi.setAsker(new VillagesRebuiltApi.Asker() { // the talk box's "Talk" reply
                 @Override
                 public boolean available(net.minecraft.world.entity.Mob mob) {

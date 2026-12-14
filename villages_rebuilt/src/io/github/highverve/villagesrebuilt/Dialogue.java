@@ -191,6 +191,48 @@ final class Dialogue {
         } else if (page.equals("wares")) {
             line = Wares.page(level, bellOf(level, mob), p, replies);
             replies.add(new String[] {"affairs", "Back", ""});
+        } else if (page.equals("svc")) {
+            line = Services.page(level, mob, p, replies);
+            replies.add(new String[] {"back", "Back", ""});
+        } else if (page.equals("svcname")) {
+            line = pick("~What shall I call it?", "~And what name shall it bear?");
+            replies.add(new String[] {"svc:back|name", "Back", ""}); // the screen: the line names it, typed
+        } else if (page.equals("svcbook")) {
+            line = pick("~What would you like to read about?", "~A book on what, then?");
+            replies.add(new String[] {"svc:back|book", "Back", ""}); // the screen: the line asks for it, typed
+        } else if (page.equals("vint")) {
+            // today's vote: the matters on it, each to ask them about
+            line = pick("~Which matter?", "~The vote? What about it?", "~Which one do you mean?");
+            List<Votes.Due> due = Votes.todays(level, bellOf(level, mob));
+            for (int i = 0; i < due.size() && i < 8; i++) {
+                replies.add(new String[] {"vint:i:" + i, due.get(i).it().label, ""});
+            }
+            replies.add(new String[] {"back", "Back", ""});
+        } else if (page.startsWith("vint:")) {
+            // how they mean to vote on one, with the bar of where they lean, and room to argue it
+            int n = Integer.parseInt(page.substring(5));
+            BlockPos bell = bellOf(level, mob);
+            Object[] in = Votes.intention(level, bell, mob, n);
+            if (in == null) {
+                show(p, mob, "vint", say);
+                return;
+            }
+            line = "~" + in[0];
+            if (say != null) {
+                line = say + " " + in[0];
+                say = null;
+            }
+            List<Votes.Due> due = Votes.todays(level, bell);
+            boolean open = due.get(n).it().result.isEmpty();
+            if (open) {
+                replies.add(new String[] {"vint:argue", "Argue", Votes.argued(level, bell, mob, p, n) ? "You've made your case" : ""});
+            }
+            // the issue and the facts ride on Back, for the client to hand the model with an argument
+            replies.add(new String[] {"vint:back|" + due.get(n).it().label.replace('|', '/') + "|" + Votes.facts(level, bell, mob, n),
+                    "Back", ""});
+            OPEN.put(p.getUUID(), new Talk(mob.getUUID(), page));
+            Net.talk(p, mob, line, replies, (Integer) in[1]); // here "regard" is the notch on the bar
+            return;
         } else {
             boolean guard = GuardCompat.isGuard(mob);
             int fine = guard ? Crimes.owed(level, at, p) : 0;
@@ -239,6 +281,12 @@ final class Dialogue {
                 replies.add(new String[] {"lost", "Lost {}", "", lost[2]});
             }
             Notices.replies(level, mob, p, replies);
+            if (!Services.offers(mob).isEmpty()) {
+                replies.add(new String[] {"services", "Services", ""});
+            }
+            if (Votes.talksVote(level, bellOf(level, mob), mob)) {
+                replies.add(new String[] {"vint", "Vote", ""});
+            }
             if (Elder.elderOf(mob) != null && mob instanceof Villager) {
                 replies.add(new String[] {"affairs", "Affairs", ""});
             }
@@ -249,7 +297,8 @@ final class Dialogue {
         if (say != null) {
             line = say;
         }
-        if (!replies.stream().anyMatch(rp -> rp[0].equals("back") || rp[0].equals("affairs") && rp[1].equals("Back"))) {
+        if (!replies.stream().anyMatch(rp -> rp[0].equals("back") || rp[0].startsWith("vint:back") || rp[0].startsWith("svc:back")
+                || rp[0].equals("affairs") && rp[1].equals("Back"))) {
             replies.add(new String[] {"bye", "Leave", ""}); // the main page only: sub-pages have Back
         }
         OPEN.put(p.getUUID(), new Talk(mob.getUUID(), page));
@@ -462,7 +511,15 @@ final class Dialogue {
     }
 
     /** An icon for a reply: the item's id, with how many when more than one. */
-    private static String icon(ItemStack s, int count) {
+    /** Gifts fine enough to win a villager over on a vote day. */
+    private static boolean fine(net.minecraft.world.item.Item i) {
+        return i == Items.EMERALD || i == Items.EMERALD_BLOCK || i == Items.GOLD_NUGGET || i == Items.GOLD_INGOT
+                || i == Items.GOLD_BLOCK || i == Items.DIAMOND || i == Items.AMETHYST_SHARD || i == Items.CAKE
+                || i == Items.GOLDEN_APPLE || i == Items.ENCHANTED_GOLDEN_APPLE || i == Items.GOLDEN_CARROT
+                || i == Items.HONEY_BOTTLE;
+    }
+
+    static String icon(ItemStack s, int count) {
         String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).toString();
         return count > 1 ? id + "*" + count : id;
     }
@@ -583,6 +640,51 @@ final class Dialogue {
             return;
         }
         int regard = Regard.get(mob, p);
+        if (choice.equals("vint") || choice.startsWith("vint:back")) {
+            show(p, mob, "vint");
+            return;
+        }
+        if (choice.equals("services") || choice.startsWith("svc:back")) {
+            show(p, mob, "svc");
+            return;
+        }
+        if (choice.startsWith("svcname:") || choice.startsWith("svcbook:")) {
+            String done = choice.startsWith("svcname:")
+                    ? Services.rename(p.serverLevel(), mob, p, choice.substring(8))
+                    : Services.book(p.serverLevel(), mob, p, choice.substring(8));
+            show(p, mob, "svc", done);
+            return;
+        }
+        if (choice.startsWith("svc:")) {
+            String done = Services.choose(p.serverLevel(), mob, p, choice);
+            if (done != null && done.startsWith("page:")) {
+                show(p, mob, done.substring(5));
+            } else {
+                show(p, mob, "svc", done);
+            }
+            return;
+        }
+        if (choice.equals("vint:argue")) {
+            show(p, mob, t.page().startsWith("vint:") ? t.page() : "vint"); // argued in words, on the line
+            return;
+        }
+        if (choice.startsWith("vint:i:")) {
+            show(p, mob, "vint:" + choice.substring(7));
+            return;
+        }
+        if (choice.startsWith("vargue:") && t.page().startsWith("vint:")) {
+            String[] a = choice.split(":", 3);
+            int side;
+            try {
+                side = Integer.parseInt(a[1]);
+            } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
+                side = 0;
+            }
+            String said = Votes.argue(p.serverLevel(), bellOf(p.serverLevel(), mob), mob, p,
+                    Integer.parseInt(t.page().substring(5)), side, a.length > 2 ? a[2] : "x");
+            show(p, mob, t.page(), "~" + said);
+            return;
+        }
         if (choice.startsWith("ware:")) {
             VillagesRebuiltApi.lastFired = null;
             show(p, mob, "wares", Wares.buy(p.serverLevel(), bellOf(p.serverLevel(), mob), mob, p, choice.substring(5)));
@@ -598,7 +700,11 @@ final class Dialogue {
                 n = 0;
             }
             if (mob instanceof AbstractVillager v && held.is(Items.EMERALD) && n > 0) {
+                int had = held.getCount();
                 Gifts.giveEmeralds(v, p, held, Math.min(n, held.getCount()));
+                if (held.getCount() < had || held.isEmpty()) {
+                    Votes.favour(p.serverLevel(), bellOf(p.serverLevel(), mob), mob, p);
+                }
             }
             show(p, mob, "main", reaction(mob));
             return;
@@ -733,7 +839,12 @@ final class Dialogue {
                     return;
                 }
                 if (mob instanceof AbstractVillager v && !held.isEmpty()) {
+                    net.minecraft.world.item.Item what = held.getItem();
+                    int had = held.getCount();
                     Gifts.handOver(v, p, held);
+                    if ((held.isEmpty() || held.getCount() < had) && fine(what)) {
+                        Votes.favour(p.serverLevel(), bellOf(p.serverLevel(), mob), mob, p);
+                    }
                 }
                 show(p, mob, "main", reaction(mob));
             }
