@@ -160,10 +160,10 @@ final class Dialogue {
             }
             replies.add(new String[] {"back", "Back", ""});
         } else if (child(mob)) {
-            line = greeting(mob, regard);
+            line = greeting(mob, regard, p);
             replies.add(new String[] {"play", "Play", ""});
         } else if (mob instanceof WanderingTrader) {
-            line = greeting(mob, regard);
+            line = greeting(mob, regard, p);
             replies.add(new String[] {"trade", "Trade", ""});
             if (TraderSets.travels(mob) != null) {
                 replies.add(new String[] {"travels", "Travels", ""});
@@ -258,7 +258,7 @@ final class Dialogue {
                 Net.talk(p, mob, line, Tolls.replies(Tolls.toll(level, bellOf(level, mob)), p), 0);
                 return;
             } else {
-                line = greeting(mob, regard);
+                line = greeting(mob, regard, p);
             }
             ItemStack held = p.getMainHandItem();
             // their lost item, if you've found it
@@ -277,8 +277,13 @@ final class Dialogue {
                     replies.add(new String[] {"needs", "Request {}", "", want[3] + "*" + left});
                 }
             }
+            // an Ominous Bottle: the Elder buys it, and it's never seen again
+            boolean bottle = held.is(Items.OMINOUS_BOTTLE) && Elder.elderOf(mob) != null && mob instanceof Villager;
+            if (bottle) {
+                replies.add(new String[] {"bottle", "Sell {}", "", icon(held, 1)});
+            }
             // a gift of what's in hand
-            if (mob instanceof AbstractVillager && LifeSettings.get().gifts && !held.isEmpty() && held != found
+            if (mob instanceof AbstractVillager && LifeSettings.get().gifts && !held.isEmpty() && held != found && !bottle
                     && !held.is(ModItems.DELIVERY_CHEST.get()) && Notices.noticeOf(held) == null) { // a notice's chest or letter isn't a gift
                 replies.add(new String[] {"gift", "Gift {}", "", icon(held, held.getCount())});
             }
@@ -536,7 +541,7 @@ final class Dialogue {
 
     static String icon(ItemStack s, int count) {
         String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).toString();
-        return count > 1 ? id + "*" + count : id;
+        return count > 1 || count == 0 ? id + "*" + count : id; // (*0: a price waived, drawn with a 0)
     }
 
     /** Has goods to trade: a villager with a trade, the Elder with the village's tools, or a wandering trader. */
@@ -555,10 +560,19 @@ final class Dialogue {
         return job != VillagerProfession.NITWIT && (job != VillagerProfession.NONE || Elder.elderOf(v) != null);
     }
 
-    private static String greeting(Mob mob, int regard) {
+    private static String greeting(Mob mob, int regard, net.minecraft.world.entity.player.Player p) {
+        if (!child(mob) && !(mob instanceof WanderingTrader) && Omens.heroHere(mob, p)
+                && ThreadLocalRandom.current().nextInt(3) > 0) {
+            return pick("~Our hero! Anything you need, it's yours.", "~You saved us all. What can I do for you?",
+                    "~The hero of the village! Ask, and it's done.");
+        }
         if (child(mob)) {
             return regard < 0 ? pick("~I'm not supposed to talk to you.", "~Go away!")
                     : pick("~Hi! Do you want to play?", "~Hello! Are you an adventurer?", "~Hi hi!", "~Are you here to play?");
+        }
+        String odd = mob instanceof WanderingTrader ? null : Omens.remark(mob);
+        if (odd != null && ThreadLocalRandom.current().nextBoolean()) {
+            return odd; // the strange weather over the village
         }
         if (mob instanceof WanderingTrader) {
             return pick("~Wares from far and wide! Care to look?", "~Ah, a customer. Everything's for sale.",
@@ -848,6 +862,28 @@ final class Dialogue {
                 show(p, mob, "main", l == null ? "~I found it again, thank you."
                         : pick("~I lost my " + l[0] + " " + l[1] + ". If you come across it, I'd be so grateful.",
                         "~My " + l[0] + "... I lost it " + l[1] + ". I'd reward whoever brings it back."));
+            }
+            case "bottle" -> {
+                ItemStack held = p.getMainHandItem();
+                if (!held.is(Items.OMINOUS_BOTTLE) || Elder.elderOf(mob) == null) {
+                    show(p, mob, "main");
+                    return;
+                }
+                int amp = held.getOrDefault(net.minecraft.core.component.DataComponents.OMINOUS_BOTTLE_AMPLIFIER, 0);
+                int price = 4 + 2 * Math.max(0, Math.min(4, amp));
+                held.shrink(1);
+                ItemStack pay = new ItemStack(Items.EMERALD, price);
+                if (!p.getInventory().add(pay)) {
+                    p.drop(pay, false);
+                }
+                p.level().playSound(null, mob.blockPosition(), net.minecraft.sounds.SoundEvents.VILLAGER_YES,
+                        net.minecraft.sounds.SoundSource.NEUTRAL, 1f, 1f);
+                Works.say(p, Msg.b(mob.getName().getString()) + " bought your Ominous Bottle for " + Msg.g(price + " emeralds") + ".",
+                        net.minecraft.ChatFormatting.GOLD);
+                VillagesRebuilt.LOG.info("[villages_rebuilt] {} sold an Ominous Bottle ({}) to {}", p.getName().getString(), amp,
+                        mob.getName().getString());
+                show(p, mob, "main", pick("~I'll see that it's never opened.", "~Better in my keeping than anyone's.",
+                        "~A foul thing. It won't trouble anyone now."));
             }
             case "lostback" -> {
                 ItemStack s = Lost.carriedFor(p, mob);

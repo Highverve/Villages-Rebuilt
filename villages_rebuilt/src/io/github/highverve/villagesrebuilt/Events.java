@@ -60,6 +60,7 @@ final class Events {
             case "funeral" -> "funeral for " + e.who;
             case "founders" -> "Founders' Day celebration";
             case "remembrance" -> "Remembrance Day gathering";
+            case "victory" -> "victory feast";
             default -> "harvest festival";
         };
     }
@@ -70,7 +71,7 @@ final class Events {
         String dim = level.dimension().location().toString();
         for (VEvent e : all()) {
             if (e.dim.equals(dim) && bell.distSqr(new BlockPos(e.x, e.y, e.z)) < 16 && !e.done
-                    && (e.kind.equals("wedding") || e.kind.equals("funeral"))) {
+                    && (e.kind.equals("wedding") || e.kind.equals("funeral") || e.kind.equals("victory"))) {
                 String l = label(e);
                 out.add(new Object[] {e.day, Character.toUpperCase(l.charAt(0)) + l.substring(1)});
             }
@@ -143,6 +144,20 @@ final class Events {
             day++;
         }
         return day;
+    }
+
+    /** A raid seen off: a feast at the bell the next free day (unless there's a funeral to hold first). */
+    static void victory(ServerLevel level, BlockPos bell, String hero) {
+        long day = freeDay(level.getDayTime() / 24000L + 1);
+        VEvent cur = at(level, bell);
+        if (cur != null && cur.kind.equals("victory")) {
+            if (!java.util.Arrays.asList(cur.who.split(", ")).contains(hero)) {
+                cur.who = cur.who.isEmpty() ? hero : cur.who + ", " + hero;
+                LifeState.save();
+            }
+            return;
+        }
+        schedule(level, bell, "victory", hero, day);
     }
 
     static void wedding(ServerLevel level, Mob a, Mob b) {
@@ -305,7 +320,7 @@ final class Events {
             }
             List<Villager> folk = level.getEntitiesOfClass(Villager.class, new AABB(bell).inflate(64, 24, 64),
                     Membership.mine(level, bell, v -> v.isAlive() && !v.isSleeping() && !Orders.has(v.getUUID()) && !Kids.active(v.getUUID())));
-            boolean founders = e.kind.equals("founders");
+            boolean founders = e.kind.equals("founders") || e.kind.equals("victory"); // the children play at both
             NOW.add(new Gathering(level, bell, folk.stream().map(Villager::getUUID).toList(), e.kind));
             SNAP = List.copyOf(NOW);
             for (Villager v : folk) {
@@ -337,8 +352,13 @@ final class Events {
                     }
                 }
             }
-            if (founders) {
+            if (e.kind.equals("founders")) {
                 foundersDay(level, e, bell, tod);
+            } else if (e.kind.equals("victory")) {
+                if (LifeSettings.get().fireworks && RNG.nextInt(5) == 0) {
+                    Calendar.firework(level, bell); // (confetti with it, with Supplementaries)
+                }
+                treats(level, e, bell);
             }
             for (ServerPlayer p : level.getEntitiesOfClass(ServerPlayer.class, new AABB(bell).inflate(20, 10, 20))) {
                 String id = p.getUUID().toString();
@@ -395,6 +415,14 @@ final class Events {
             } else if (elder == null && tod >= END - 600) {
                 e.storyTold = true; // nobody old enough around to tell it
             }
+        }
+        treats(level, e, bell);
+    }
+
+    /** Every guest who's stayed a little gets a treat from the villager nearest them. */
+    private static void treats(ServerLevel level, VEvent e, BlockPos bell) {
+        if (e.treated == null) {
+            e.treated = new ArrayList<>();
         }
         for (ServerPlayer p : level.getEntitiesOfClass(ServerPlayer.class, new AABB(bell).inflate(20, 10, 20))) {
             String id = p.getUUID().toString();

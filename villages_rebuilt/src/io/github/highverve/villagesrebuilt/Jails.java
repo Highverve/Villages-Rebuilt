@@ -1833,12 +1833,28 @@ final class Jails {
     }
 
     private static void calm(Mob m) {
+        unraid(m);
         m.setTarget(null);
         if (m instanceof NeutralMob n) {
             n.stopBeingAngry();
         }
         m.setLastHurtByMob(null);
         m.getBrain().eraseMemory(MemoryModuleType.ATTACK_TARGET);
+    }
+
+    /**
+     * A raider taken prisoner is out of its raid: the raid doesn't wait on it (a wave ends when the rest are dead) and it
+     * never joins another.
+     */
+    private static void unraid(Mob m) {
+        if (m instanceof net.minecraft.world.entity.raid.Raider r) {
+            r.setCanJoinRaid(false);
+            var raid = r.getCurrentRaid();
+            if (raid != null) {
+                raid.removeFromRaid(r, false);
+                r.setCurrentRaid(null);
+            }
+        }
     }
 
     /** Prisoners go after no one, and no mob goes after them (guards would shoot through the bars). */
@@ -1876,6 +1892,8 @@ final class Jails {
                     }
                     if (m.getTarget() != null) {
                         calm(m);
+                    } else {
+                        unraid(m); // (prisoners taken before this was so)
                     }
                     if (!m.getMainHandItem().isEmpty()) {
                         m.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, net.minecraft.world.item.ItemStack.EMPTY);

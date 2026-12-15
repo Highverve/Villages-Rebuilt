@@ -75,7 +75,33 @@ final class Testing {
         Object[] rec = Crimes.record(level, bell, p);
         out.add(new Net.Row("Criminal record", rec == null ? "Clean" : String.valueOf(rec[0]), List.of("minecraft:paper"),
                 "Clear", "cre:clear"));
+        omens(level, bell, out);
         return out;
+    }
+
+    /** What omens are coming here (hidden from everyone else), and a button to bring each kind now. */
+    private static void omens(ServerLevel level, BlockPos bell, List<Net.Row> out) {
+        BlockPos main = Crimes.main(level, bell);
+        out.add(Net.divider("Omens"));
+        long today = Calendar.day(level);
+        List<Omens.Due> next = Omens.upcoming(level, main, 3);
+        if (next.isEmpty()) {
+            out.add(new Net.Row("None coming soon", Omens.ready(level, main, today) ? "" : "Not in a village's first days,"
+                    + " nor a founded village's before its palisade stands", List.of(), "", ""));
+        }
+        for (Omens.Due d : next) {
+            long in = d.day() - today;
+            int h = (d.start() / 1000 + 6) % 24, m = d.start() % 1000 * 60 / 1000;
+            String when = in == 0 ? "Today" : in == 1 ? "Tomorrow" : "In " + in + " days";
+            out.add(new Net.Row(when + " · " + d.kind().name(), String.format("From about %d:%02d, for %d minutes", h, m,
+                    d.length() / 1200) + (d.kind().blessing() != null ? " · a blessing" : ""), List.of(), "", ""));
+        }
+        for (Omens.Kind k : Omens.KINDS) {
+            out.add(new Net.Row(k.name(), k.blessing() != null ? "Brings a blessing" : "Only strange", List.of(), "Now",
+                    "cre:omen:" + k.id()));
+        }
+        out.add(new Net.Row("Raid", "Raiders come now, as strong as the village's size", List.of("minecraft:ominous_bottle"),
+                "Now", "cre:raidnow"));
     }
 
     /** A testing action; the page to show again, or -1. */
@@ -129,6 +155,16 @@ final class Testing {
             case "clear" -> {
                 clearRecord(level, bell, p);
                 Works.say(p, "Your [[record]] is wiped clean.", ChatFormatting.GOLD);
+                return Ledger.TESTING;
+            }
+            case "raidnow" -> {
+                BlockPos main = Crimes.main(level, bell);
+                Omens.startRaid(level, main, p, Math.max(0, Math.min(2,
+                        LifeState.data.stages.getOrDefault(Builds.vkey(level, main), 0))) + 1);
+                return Ledger.TESTING;
+            }
+            case "omen" -> {
+                Omens.force(level, Crimes.main(level, bell), a[2]);
                 return Ledger.TESTING;
             }
             case "reg" -> {

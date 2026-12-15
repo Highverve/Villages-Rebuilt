@@ -53,9 +53,51 @@ final class Hordes {
     static void clear() {
         ACTIVE.clear();
         RUNG.clear();
+        RAIDING.clear();
         Tolls.clear();
         SHUTTING.clear();
         PEALS.clear();
+    }
+
+    /** Villages under a raid: village key → bell (their barricades stay up, day or night, till it's over). */
+    private static final Map<String, BlockPos> RAIDING = new HashMap<>();
+
+    /** A raid's first wave is coming: the bell, everyone indoors, the doors barricaded until it's over. */
+    static void raid(ServerLevel level, BlockPos main) {
+        if (!LifeSettings.get().hordeAlarm) {
+            return;
+        }
+        String vk = Builds.vkey(level, main);
+        RAIDING.put(vk, main);
+        if (ACTIVE.containsKey(vk)) {
+            return; // barricaded already
+        }
+        ACTIVE.put(vk, main);
+        String who = Roles.holder(level, main, Roles.MARSHAL);
+        String title = who != null ? "Marshal " : "Elder ";
+        if (who == null) {
+            who = Elder.elderName(level, main);
+        }
+        announce(level, main, (who != null ? title + Msg.g(who) + " sounds the bell" : "The bell sounds")
+                + ": everyone indoors, and the doors barricaded until the raid is over.");
+        int r = area(level, main);
+        ring(level, main);
+        PEALS.put(vk, 2);
+        indoors(level, main, r);
+        barricade(level, main, r);
+    }
+
+    /** The raid's over (won or lost): by day the barricades come down now; by night, at dawn as usual. */
+    static void raidOver(ServerLevel level, BlockPos main, boolean won) {
+        String vk = Builds.vkey(level, main);
+        if (RAIDING.remove(vk) == null) {
+            return;
+        }
+        if (!night(level.getServer())) {
+            ACTIVE.remove(vk);
+            announce(level, main, (won ? "The raiders are beaten. " : "The raid is over. ") + "The barricades come down in "
+                    + Msg.g(Standing.placeName(level, main)) + ".");
+        }
     }
 
     /** Bells still to strike at the start of a horde night: village key → strokes left. */
@@ -113,17 +155,43 @@ final class Hordes {
         int t = srv.getTickCount();
         if (!night(srv)) {
             if (!ACTIVE.isEmpty()) {
-                for (Map.Entry<String, BlockPos> en : ACTIVE.entrySet()) {
+                var it = ACTIVE.entrySet().iterator();
+                while (it.hasNext()) {
+                    var en = it.next();
+                    if (RAIDING.containsKey(en.getKey())) {
+                        continue; // a raid on: the barricades stay up till it's over
+                    }
                     ServerLevel level = levelOf(srv, en.getKey());
                     if (level != null) {
                         announce(level, en.getValue(), "Dawn breaks over " + Msg.g(Standing.placeName(level, en.getValue()))
                                 + ". The barricades come down.");
                     }
+                    it.remove();
                 }
-                ACTIVE.clear();
             }
-            SHUTTING.clear();
-            PEALS.clear();
+            if (ACTIVE.isEmpty()) {
+                SHUTTING.clear();
+                PEALS.clear();
+                return;
+            }
+            // a raid by day: the doors held and shut, and villagers still outdoors sent in
+            if (t % 10 == 0) {
+                hold(srv);
+            }
+            if (t % 20 == 0) {
+                shutDoors(srv, t);
+            }
+            if (t % 30 == 0 && !PEALS.isEmpty()) {
+                peal(srv);
+            }
+            if (t % 200 == 0) {
+                for (Map.Entry<String, BlockPos> en : ACTIVE.entrySet()) {
+                    ServerLevel level = levelOf(srv, en.getKey());
+                    if (level != null && level.hasChunkAt(en.getValue())) {
+                        stragglers(level, en.getValue(), area(level, en.getValue()));
+                    }
+                }
+            }
             return;
         }
         if (t % 10 == 0) {

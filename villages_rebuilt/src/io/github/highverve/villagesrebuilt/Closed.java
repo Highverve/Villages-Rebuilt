@@ -98,8 +98,11 @@ final class Closed {
             }
             if (seen.add(Builds.vkey(level, main))) {
                 prepare(level, main);
+                mendBreach(level, main);
             }
-            enforce(level, main, p);
+            if (!Tolls.raidedToday(level, main)) { // on a day of a raid the guards have other work
+                enforce(level, main, p);
+            }
         }
     }
 
@@ -142,12 +145,40 @@ final class Closed {
         Jails.ensure(level, main);
     }
 
+    /**
+     * The morning after a raid broke through the wall: the gap is mended, walled up, or (if someone was made the
+     * village's hero) made a gateway for them.
+     */
+    private static void mendBreach(ServerLevel level, BlockPos main) {
+        String vk = Builds.vkey(level, main);
+        long[] br = LifeState.data.breaches.get(vk);
+        if (br == null || level.getRaidAt(main) != null) {
+            return;
+        }
+        long day = level.getDayTime() / 24000L, tod = level.getDayTime() % 24000L;
+        if (day <= br[0] || tod < 1000) {
+            return;
+        }
+        Settlements.Settlement st = Settlements.wall(level, main);
+        LifeState.data.breaches.remove(vk);
+        LifeState.save();
+        if (st == null) {
+            return;
+        }
+        int[] idx = new int[br.length - 2];
+        for (int i = 2; i < br.length; i++) {
+            idx[i - 2] = (int) br[i];
+        }
+        Builds.mend(level, st, main, idx, br[1] == 1);
+        VillagesRebuilt.LOG.info("[villages_rebuilt] {} mended the breach in its wall{}", st.name, br[1] == 1 ? " as a gateway" : "");
+    }
+
     // ---------------------------------------------------------------- outsiders inside
 
     private static void enforce(ServerLevel level, BlockPos main, ServerPlayer p) {
         UUID id = p.getUUID();
         if (p.isSpectator() || p.isDeadOrDying() || Jails.held(p) || Crimes.exempt(p)
-                || Rank.atLeast(level, main, p, Rank.RESIDENT)) {
+                || Rank.atLeast(level, main, p, Rank.RESIDENT) || Omens.heroCount(level, main, p) > 0) {
             return;
         }
         String vk = Builds.vkey(level, main);

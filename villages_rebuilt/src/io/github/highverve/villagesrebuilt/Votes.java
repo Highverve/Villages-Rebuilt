@@ -594,9 +594,11 @@ final class Votes {
             return "You've made your case. I'll think on it.";
         }
         side = Integer.signum(side);
+        boolean silver = Omens.has(p, ModEffects.SILVER_TONGUE); // a blessing from the silver sparks: lesser points carry more
         int pts = switch (grade) {
             case "strong" -> 12 * side;
-            case "fair" -> 6 * side;
+            case "fair" -> (silver ? 9 : 6) * side;
+            case "weak" -> (silver ? 3 : 0) * side;
             case "rude" -> -5 * side;
             default -> 0;
         };

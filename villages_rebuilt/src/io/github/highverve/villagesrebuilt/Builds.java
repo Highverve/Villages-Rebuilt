@@ -4023,6 +4023,76 @@ final class Builds {
     }
 
     /** Takes the wall's blocks out of this column (only the wall's own kind). */
+    /**
+     * Raiders break through the palisade nearest (x, z): three columns come down. Returns their places on the ring (for
+     * mending), or null if there's no wall there to break.
+     */
+    static int[] breach(ServerLevel level, Settlements.Settlement st, BlockPos bell, double x, double z) {
+        if (st.wallR <= 0) {
+            return null;
+        }
+        List<int[]> ring = ring(bell, st.wallR);
+        int best = -1;
+        double bd = Double.MAX_VALUE;
+        for (int i = 0; i < ring.size(); i++) {
+            double d = Math.hypot(ring.get(i)[0] - x, ring.get(i)[1] - z);
+            if (d < bd && Palisades.autoColAt(level, bell, ring.get(i)[0], ring.get(i)[1]) != null) {
+                bd = d;
+                best = i;
+            }
+        }
+        if (best < 0 || bd > 12) {
+            return null;
+        }
+        BlockState wall = wallBlock(st.style);
+        int[] out = new int[3];
+        var dust = new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK, wall);
+        for (int k = 0; k < 3; k++) {
+            int i = Math.floorMod(best - 1 + k, ring.size());
+            int[] c = ring.get(i);
+            out[k] = i;
+            BlockPos g = Palisades.groundUnder(level, bell, c[0], c[1]);
+            clearWall(level, bell, c, wall);
+            level.sendParticles(dust, c[0] + 0.5, g.getY() + 2.5, c[1] + 0.5, 30, 0.4, 1.2, 0.4, 0.1);
+            level.playSound(null, g.above(2), net.minecraft.sounds.SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR,
+                    net.minecraft.sounds.SoundSource.HOSTILE, 1.2f, 0.8f);
+        }
+        LifeState.save();
+        return out;
+    }
+
+    /**
+     * A breach mended: its columns raised again, as wall, or (for the village's hero) as a gateway, with pillars beside
+     * it. The village stays closed; the gateway's only there.
+     */
+    static void mend(ServerLevel level, Settlements.Settlement st, BlockPos bell, int[] idx, boolean gate) {
+        List<int[]> ring = ring(bell, st.wallR);
+        for (int i : idx) {
+            if (i < 0 || i >= ring.size()) {
+                continue;
+            }
+            int[] c = ring.get(i);
+            if (Palisades.autoColAt(level, bell, c[0], c[1]) != null || Palisades.colAt(level, c[0], c[1])) {
+                continue;
+            }
+            BlockPos fl = wallFloor(level, c[0], c[1]);
+            WallSpot sp = wallSpot(level, bell, ring, i, fl.getY(), gate ? 2 : 0);
+            if (sp == null) {
+                sp = new WallSpot(fl, 0, 0, 0);
+            }
+            Palisades.raiseAuto(level, bell, sp.g(), gate ? 2 : 0, sp.fill(), sp.plug(), sp.plugTop());
+        }
+        if (gate && idx.length > 0) {
+            for (int side : new int[] {Math.floorMod(idx[0] - 1, ring.size()), Math.floorMod(idx[idx.length - 1] + 1, ring.size())}) {
+                int[] c = ring.get(side);
+                if (Palisades.autoColAt(level, bell, c[0], c[1]) != null) {
+                    Palisades.reprofile(level, bell, c[0], c[1], 3);
+                }
+            }
+        }
+        LifeState.save();
+    }
+
     private static void clearWall(ServerLevel level, BlockPos bell, int[] c, BlockState wall) {
         if (Palisades.handCol(level, bell, c[0], c[1])) {
             return; // marked by a player: theirs to keep

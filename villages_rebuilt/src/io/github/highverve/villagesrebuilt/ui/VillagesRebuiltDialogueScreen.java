@@ -285,8 +285,19 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
         }
     }
 
+    /** Icons drawn with a count of 0 (a price waived): "minecraft:emerald*0". */
+    private static final java.util.Set<net.minecraft.world.item.ItemStack> ZERO =
+            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
     /** "minecraft:bread" or "minecraft:torch*8" as a stack to draw; EMPTY for none or an unknown item. */
     private static net.minecraft.world.item.ItemStack stack(String icon) {
+        if (icon != null && icon.endsWith("*0")) {
+            var one = stack(icon.substring(0, icon.length() - 2));
+            if (!one.isEmpty()) {
+                ZERO.add(one);
+            }
+            return one;
+        }
         if (icon == null || icon.isEmpty()) {
             return net.minecraft.world.item.ItemStack.EMPTY;
         }
@@ -731,7 +742,11 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
                     g.pose().translate(ix, -6.5f, 0);
                     g.pose().scale(0.75f, 0.75f, 1f);
                     g.renderItem(icon, 0, 0);
-                    g.renderItemDecorations(font, icon, 0, 0);
+                    if (ZERO.contains(icon)) {
+                        g.renderItemDecorations(font, icon, 0, 0, "0");
+                    } else {
+                        g.renderItemDecorations(font, icon, 0, 0);
+                    }
                     g.pose().popPose();
                     float sx0 = lx + ix * scale, sy0 = ly + 4 - 6.5f * scale;
                     if (mouseX >= sx0 && mouseX < sx0 + 12 * scale && mouseY >= sy0 && mouseY < sy0 + 12 * scale) {

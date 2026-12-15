@@ -28,6 +28,7 @@ public final class VillagesRebuilt {
     public VillagesRebuilt(IEventBus modBus, net.neoforged.fml.ModContainer container) {
         LifeSettings.load();
         ModItems.register(modBus);
+        ModEffects.register(modBus);
         modBus.addListener(net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent.class,
                 io.github.highverve.villagesrebuilt.ui.Net::register);
         Settlements.init();
@@ -211,6 +212,9 @@ public final class VillagesRebuilt {
                 ModItems.upgradeInventory(sp);
             }
         });
+        bus.addListener(EventPriority.LOW, false, net.neoforged.neoforge.event.entity.EntityJoinLevelEvent.class, RaidWatch::onJoin);
+        bus.addListener(net.neoforged.neoforge.event.entity.living.MobEffectEvent.Applicable.class, Omens::onApplicable);
+        bus.addListener(net.neoforged.neoforge.event.entity.living.MobEffectEvent.Added.class, Omens::onAdded);
         bus.addListener(EventPriority.NORMAL, false, ServerTickEvent.Post.class, e -> {
             timed("Builds.hammerTick", () -> Builds.hammerTick(e.getServer()));
             timed("Outlines.tick", () -> Outlines.tick(e.getServer()));
@@ -270,6 +274,8 @@ public final class VillagesRebuilt {
             Hordes.clear();
             Maps.clear();
             Closed.clear();
+            Omens.clear();
+            RaidWatch.clear();
             Scaffolds.clear();
             GolemMending.clear();
             Neighbours.clear();
@@ -289,6 +295,9 @@ public final class VillagesRebuilt {
             timed("Hordes.tick", () -> Hordes.tick(e.getServer()));
             timed("Tolls.tick", () -> Tolls.tick(e.getServer()));
             timed("Closed.tick", () -> Closed.tick(e.getServer()));
+            timed("Omens.tick", () -> Omens.tick(e.getServer()));
+            timed("RaidWatch.tick", () -> RaidWatch.tick(e.getServer()));
+            timed("Livestock.tick", () -> Livestock.tick(e.getServer()));
             timed("Maps.tick", () -> Maps.tick(e.getServer()));
             timed("Scaffolds.tick", () -> Scaffolds.tick(e.getServer()));
             timed("Orders.tick", () -> Orders.tick(e.getServer()));

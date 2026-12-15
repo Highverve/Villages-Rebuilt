@@ -261,6 +261,11 @@ final class Ledger {
         String elderId = Rank.elderPlayer(level, bell), elderName = Rank.elderName(level, bell);
         over.add(new Net.Row("Elder: " + (p.getUUID().toString().equals(elderId) ? "You" : elderName == null ? "none yet"
                 : elderName), elderId != null ? "A player" : "The village's eldest", List.of("minecraft:golden_helmet"), "", ""));
+        int raids = Omens.heroCount(level, bell, p);
+        if (raids > 0) {
+            over.add(new Net.Row("Hero of " + place, "You defended against " + raids + (raids == 1 ? " raid" : " raids") + " here",
+                    List.of("minecraft:totem_of_undying"), "", ""));
+        }
         List<String[]> today = days(level, bell, 0).getOrDefault(level.getDayTime() / 24000L, List.of());
         over.add(new Net.Row(today.isEmpty() ? "Today: an ordinary day" : "Today: " + today.get(0)[0],
                 today.isEmpty() ? "" : today.size() > 1 ? String.join(" · ", merged(today.subList(1, today.size()))) : today.get(0)[1], List.of("minecraft:clock"), "", ""));

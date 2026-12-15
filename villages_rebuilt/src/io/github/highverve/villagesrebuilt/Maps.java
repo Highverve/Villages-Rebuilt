@@ -36,8 +36,8 @@ import net.minecraft.world.level.saveddata.maps.MapDecorationTypes;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 
 /**
- * The cartographer's maps: once a day, what's within 512 blocks of the village is charted (one kind of structure
- * looked for per tick, so it never stalls the server), and the nearest two or three are for sale as maps with the
+ * The cartographer's maps: once a day, what's within 512 blocks of the village is charted (a few milliseconds a
+ * tick, never waiting on land being made, so it never stalls the server), and the nearest two or three are for sale as maps with the
  * spot marked. Villages aren't among them (the Ledger's Neighbours page has those).
  */
 final class Maps {
@@ -58,6 +58,8 @@ final class Maps {
         ServerLevel level;
         BlockPos center;
         Deque<String> left;
+        final Deque<Cand> cands = new ArrayDeque<>();
+        final List<Cand> loading = new ArrayList<>();
         List<Found> found = new ArrayList<>();
     }
 
@@ -101,7 +103,23 @@ final class Maps {
         return c;
     }
 
-    /** One kind of structure looked for each tick, across all the charts being drawn. */
+    /** A spot where a structure may stand: its chunk, and the land being made there (when it's not made yet). */
+    private static final class Cand {
+        String id;
+        Holder<Structure> st;
+        net.minecraft.world.level.levelgen.structure.placement.StructurePlacement pl;
+        net.minecraft.world.level.ChunkPos at;
+        java.util.concurrent.CompletableFuture<net.minecraft.server.level.ChunkResult<net.minecraft.world.level.chunk.ChunkAccess>> f;
+    }
+
+    /** Land being made for a chart at once, at most. */
+    private static final int LOADING = 4;
+
+    /**
+     * A few milliseconds a tick on the chart being drawn. Where a structure may stand is worked out from how it's spread
+     * over the world; what's already saved is read; land not made yet is asked for without waiting on it (with some
+     * world generation mods making land takes many seconds), and looked at once it's there.
+     */
     static void tick(MinecraftServer srv) {
         if (PENDING.isEmpty()) {
             return;
@@ -109,15 +127,39 @@ final class Maps {
         var it = PENDING.entrySet().iterator();
         var en = it.next();
         Search s = en.getValue();
-        String id = s.left.poll();
-        if (id != null) {
+        long until = System.nanoTime() + 3_000_000L;
+        while (System.nanoTime() < until) {
+            s.loading.removeIf(c -> {
+                if (!c.f.isDone()) {
+                    return false;
+                }
+                var chunk = c.f.getNow(null) == null ? null : c.f.getNow(null).orElse(null);
+                if (chunk != null) {
+                    var start = chunk.getStartForStructure(c.st.value());
+                    if (start != null && start.isValid()) {
+                        found(s, c);
+                    }
+                }
+                return true;
+            });
+            if (!s.cands.isEmpty()) {
+                if (s.loading.size() >= LOADING) {
+                    break;
+                }
+                check(s, s.cands.poll());
+                continue;
+            }
+            String id = s.left.poll();
+            if (id == null) {
+                break;
+            }
             try {
-                look(s, id);
+                expand(s, id);
             } catch (RuntimeException e) {
                 VillagesRebuilt.LOG.warn("[villages_rebuilt] couldn't chart {}: {}", id, e.toString());
             }
         }
-        if (s.left.isEmpty()) {
+        if (s.left.isEmpty() && s.cands.isEmpty() && s.loading.isEmpty()) {
             it.remove();
             List<Found> out = new ArrayList<>();
             Set<String> names = new HashSet<>();
@@ -131,7 +173,8 @@ final class Maps {
         }
     }
 
-    private static void look(Search s, String id) {
+    /** Every spot within range where this kind of structure may stand. */
+    private static void expand(Search s, String id) {
         Registry<Structure> reg = s.level.registryAccess().registryOrThrow(Registries.STRUCTURE);
         HolderSet<Structure> set;
         if (id.startsWith("#")) {
@@ -142,18 +185,52 @@ final class Maps {
         if (set == null) {
             return;
         }
-        Pair<BlockPos, Holder<Structure>> r = s.level.getChunkSource().getGenerator().findNearestMapStructure(s.level, set,
-                s.center, RANGE / 16, false);
-        if (r == null) {
-            return;
+        var state = s.level.getChunkSource().getGeneratorState();
+        int cx = s.center.getX() >> 4, cz = s.center.getZ() >> 4, r = RANGE / 16;
+        Set<Long> seen = new HashSet<>();
+        for (Holder<Structure> h : set) {
+            String key = h.unwrapKey().map(k -> k.location().toString()).orElse(id);
+            if (key.contains("village")) {
+                continue;
+            }
+            for (var pl : state.getPlacementsForStructure(h)) {
+                if (!(pl instanceof net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement rs)) {
+                    continue; // (strongholds' rings and such: not charted)
+                }
+                int sp = Math.max(1, rs.spacing());
+                for (int gx = Math.floorDiv(cx - r, sp); gx <= Math.floorDiv(cx + r, sp); gx++) {
+                    for (int gz = Math.floorDiv(cz - r, sp); gz <= Math.floorDiv(cz + r, sp); gz++) {
+                        var at = rs.getPotentialStructureChunk(state.getLevelSeed(), gx * sp, gz * sp);
+                        if ((long) (at.x - cx) * (at.x - cx) + (long) (at.z - cz) * (at.z - cz) > (long) r * r
+                                || !seen.add(at.toLong() * 31 + h.hashCode()) || !rs.isStructureChunk(state, at.x, at.z)) {
+                            continue;
+                        }
+                        Cand c = new Cand();
+                        c.id = key;
+                        c.st = h;
+                        c.pl = rs;
+                        c.at = at;
+                        s.cands.add(c);
+                    }
+                }
+            }
         }
-        BlockPos at = r.getFirst();
-        double dx = at.getX() - s.center.getX(), dz = at.getZ() - s.center.getZ();
-        String key = r.getSecond().unwrapKey().map(k -> k.location().toString()).orElse(id);
-        if (dx * dx + dz * dz > (double) RANGE * RANGE || key.contains("village")) {
-            return;
+    }
+
+    /** Is it there? Known from what's saved, or the land's asked for (without waiting) to see. */
+    private static void check(Search s, Cand c) {
+        var r = s.level.structureManager().checkStructurePresence(c.at, c.st.value(), c.pl, false);
+        if (r == net.minecraft.world.level.levelgen.structure.StructureCheckResult.START_PRESENT) {
+            found(s, c);
+        } else if (r == net.minecraft.world.level.levelgen.structure.StructureCheckResult.CHUNK_LOAD_NEEDED) {
+            c.f = s.level.getChunkSource().getChunkFuture(c.at.x, c.at.z,
+                    net.minecraft.world.level.chunk.status.ChunkStatus.STRUCTURE_STARTS, true);
+            s.loading.add(c);
         }
-        s.found.add(new Found(nameOf(key), key, at));
+    }
+
+    private static void found(Search s, Cand c) {
+        s.found.add(new Found(nameOf(c.id), c.id, c.pl.getLocatePos(c.at)));
     }
 
     private static String nameOf(String key) {

@@ -16,5 +16,8 @@
   "item.villages_rebuilt.treasury_key": "Treasury Key",
   "item.villages_rebuilt.aux_marker": "Auxiliary Measurer",
   "item.villages_rebuilt.aux_builder": "Auxiliary Marker",
-  "item.villages_rebuilt.delivery_chest": "Delivery Chest"
+  "item.villages_rebuilt.delivery_chest": "Delivery Chest",
+  "effect.villages_rebuilt.silver_tongue": "Silver Tongue",
+  "effect.villages_rebuilt.kindred": "Kindred",
+  "effect.villages_rebuilt.good_fortune": "Good Fortune"
 }

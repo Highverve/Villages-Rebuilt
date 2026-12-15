@@ -211,12 +211,30 @@ final class Tolls {
         return Math.hypot(x - main.getX(), z - main.getZ()) <= r + margin;
     }
 
+    /** Villages raided today: village key -> day. */
+    private static final java.util.Map<String, Long> RAIDED = new java.util.HashMap<>();
+
+    /** A raid is on here, or was today. */
+    static boolean raidedToday(ServerLevel level, BlockPos main) {
+        String vk = Builds.vkey(level, main);
+        long day = level.getDayTime() / 24000L;
+        if (level.getRaidAt(main) != null) {
+            RAIDED.put(vk, day);
+            return true;
+        }
+        Long d = RAIDED.get(vk);
+        return d != null && d == day;
+    }
+
     /** Owes the toll here today (and may be asked for it). */
     static boolean owes(ServerLevel level, BlockPos bell, ServerPlayer p) {
         if (!LifeSettings.get().outsiderLaw || bell == null) {
             return false;
         }
         BlockPos main = Crimes.main(level, bell);
+        if (raidedToday(level, main)) {
+            return false; // no toll on a day of a raid
+        }
         return rule(level, main) == FEE && !exempt(level, main, p)
                 && !settled(p, Builds.vkey(level, main), level.getDayTime() / 24000L);
     }

@@ -140,6 +140,22 @@ final class LifeState {
         java.util.List<String> surveyed = new java.util.ArrayList<>();
         /** Scaffolding up at buildings going up: build id → dimension|packed position of each piece (see Scaffolds). */
         java.util.Map<String, java.util.List<String>> scaffolds = new java.util.HashMap<>();
+        /** Omens: village key -> the day it was first seen (no omens for its first days). */
+        java.util.Map<String, Long> omenSeen = new java.util.HashMap<>();
+        /** Omens: village key -> the strength of the raid its next omen becomes (a Bad Omen brought in). */
+        java.util.Map<String, Integer> omenDark = new java.util.HashMap<>();
+        /** Omens: village key -> how many other omens fall there before its next raid. */
+        java.util.Map<String, Integer> raidIn = new java.util.HashMap<>();
+        /** Raids: village key -> how many it's had (each brings one more wave than the last, up to the difficulty's). */
+        java.util.Map<String, Integer> raidsHad = new java.util.HashMap<>();
+        /** Palisades broken by raiders: village key -> {day broken, won by a hero (0/1), ring places...}. */
+        java.util.Map<String, long[]> breaches = new java.util.HashMap<>();
+        /** Omens: village key -> {day, strength, time of day} of the raid due after the omen haze. */
+        java.util.Map<String, long[]> raidDue = new java.util.HashMap<>();
+        /** Raids seen off: village key -> player -> how many times they were made Hero of the Village there. */
+        java.util.Map<String, java.util.Map<String, Integer>> heroes = new java.util.HashMap<>();
+        /** Player -> the village key they were last Hero of the Village for. */
+        java.util.Map<String, String> heroLast = new java.util.HashMap<>();
         /** The data-file ids of the traders who died. */
         java.util.List<String> formerTraderKeys = new java.util.ArrayList<>();
         java.util.List<String> formerTraders = new java.util.ArrayList<>();

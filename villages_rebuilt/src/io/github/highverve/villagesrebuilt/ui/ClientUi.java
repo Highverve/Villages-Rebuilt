@@ -33,6 +33,8 @@ public final class ClientUi {
                 net.neoforged.neoforge.client.event.RenderLevelStageEvent.class, VillagesRebuiltDialogueScreen::onRenderLevel);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
                 net.neoforged.neoforge.client.event.ClientTickEvent.Post.class, e -> VillagesRebuiltDialogueScreen.onClientTick());
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                net.neoforged.neoforge.client.event.ClientTickEvent.Post.class, e -> OmenRainClient.tick());
     }
 
     // ---------------------------------------------------------------- notices over the hotbar

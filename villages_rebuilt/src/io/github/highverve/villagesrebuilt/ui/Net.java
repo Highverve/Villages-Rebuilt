@@ -405,6 +405,30 @@ public final class Net {
         }
     }
 
+    /** An omen's rain over a village (bell x, z and radius) for this many more ticks; an empty kind ends it. */
+    public record OmenRain(String kind, int x, int z, int r, int ticks, int length) implements CustomPacketPayload {
+        public static final Type<OmenRain> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("villages_rebuilt", "omen_rain"));
+        public static final StreamCodec<FriendlyByteBuf, OmenRain> CODEC = StreamCodec.of(
+                (b, o) -> {
+                    b.writeUtf(o.kind());
+                    b.writeInt(o.x());
+                    b.writeInt(o.z());
+                    b.writeInt(o.r());
+                    b.writeInt(o.ticks());
+                    b.writeInt(o.length());
+                },
+                b -> new OmenRain(b.readUtf(), b.readInt(), b.readInt(), b.readInt(), b.readInt(), b.readInt()));
+
+        @Override
+        public Type<OmenRain> type() {
+            return TYPE;
+        }
+    }
+
+    public static void omenRain(ServerPlayer p, String kind, int x, int z, int r, int ticks, int length) {
+        PacketDistributor.sendToPlayer(p, new OmenRain(kind, x, z, r, ticks, length));
+    }
+
     public static void notice(ServerPlayer p, String text, int color) {
         PacketDistributor.sendToPlayer(p, new Notice(text, color));
     }
@@ -633,6 +657,7 @@ public final class Net {
         r.playToClient(Ask.TYPE, Ask.CODEC, (a, ctx) -> ctx.enqueueWork(() -> ClientUi.open(a)));
         r.playToClient(Board.TYPE, Board.CODEC, (d, ctx) -> ctx.enqueueWork(() -> ClientUi.open(d)));
         r.playToClient(Notice.TYPE, Notice.CODEC, (d, ctx) -> ctx.enqueueWork(() -> ClientUi.notice(d)));
+        r.playToClient(OmenRain.TYPE, OmenRain.CODEC, (d, ctx) -> ctx.enqueueWork(() -> OmenRainClient.receive(d)));
         r.playToClient(Say.TYPE, Say.CODEC, (d, ctx) -> ctx.enqueueWork(() -> ClientUi.say(d)));
         r.playToClient(Talk.TYPE, Talk.CODEC, (d, ctx) -> ctx.enqueueWork(() -> VillagesRebuiltDialogueScreen.show(d)));
         r.playToServer(Chosen.TYPE, Chosen.CODEC, (c, ctx) -> ctx.enqueueWork(() -> {

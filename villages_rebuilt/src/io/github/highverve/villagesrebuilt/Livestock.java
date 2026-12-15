@@ -1,6 +1,7 @@
 package io.github.highverve.villagesrebuilt;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -116,9 +117,83 @@ final class Livestock {
                 || !(a.level() instanceof ServerLevel level)) {
             return;
         }
-        if (covered(level, a)) {
-            a.setPersistenceRequired();
-            e.setResult(net.neoforged.neoforge.event.entity.living.MobDespawnEvent.Result.DENY);
+        if (!covered(level, a)) {
+            return;
+        }
+        if (!village(a) && wildKept(level, a) >= WILD_KEPT) {
+            return; // the village has wild animals enough: this one may go
+        }
+        a.setPersistenceRequired();
+        e.setResult(net.neoforged.neoforge.event.entity.living.MobDespawnEvent.Result.DENY);
+    }
+
+    /**
+     * How many wild animals one of the world's villages keeps from despawning. Without a cap, a mod that keeps
+     * spawning animals (Respawning Animals) fills a village whose chunks stay loaded: each one wandering in stayed.
+     */
+    private static final int WILD_KEPT = 16;
+
+    /** A wild animal the village keeps (not its own livestock, nobody's pet, not named or on a lead). */
+    private static boolean wild(net.minecraft.world.entity.animal.Animal a) {
+        return a.isAlive() && a.isPersistenceRequired() && !village(a) && !a.hasCustomName() && !a.isLeashed()
+                && !(a instanceof net.minecraft.world.entity.TamableAnimal t && t.isTame())
+                && !(a instanceof net.minecraft.world.entity.animal.horse.AbstractHorse h && h.isTamed());
+    }
+
+    private static List<net.minecraft.world.entity.animal.Animal> wildNear(ServerLevel level, BlockPos main) {
+        int r = Targets.bounds(level, main);
+        return level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class,
+                new net.minecraft.world.phys.AABB(main).inflate(r, 48, r),
+                a -> wild(a) && a.distanceToSqr(main.getX(), a.getY(), main.getZ()) < (double) r * r);
+    }
+
+    private static int wildKept(ServerLevel level, net.minecraft.world.entity.animal.Animal a) {
+        BlockPos bell = Crimes.bell(level, a.blockPosition(), 96);
+        return bell == null ? 0 : wildNear(level, Crimes.main(level, bell)).size();
+    }
+
+    private static java.lang.reflect.Field persistence;
+
+    /**
+     * Every minute, for the world's villages players are near: wild animals kept past the cap (those furthest from the
+     * bell) are let go again, so they despawn as wild animals do once nobody's near.
+     */
+    static void tick(net.minecraft.server.MinecraftServer srv) {
+        if (srv.getTickCount() % 1200 != 611) {
+            return;
+        }
+        java.util.Set<String> done = new java.util.HashSet<>();
+        for (ServerPlayer p : srv.getPlayerList().getPlayers()) {
+            ServerLevel level = p.serverLevel();
+            BlockPos bell = Crimes.bell(level, p.blockPosition(), 160);
+            if (bell == null) {
+                continue;
+            }
+            BlockPos main = Crimes.main(level, bell);
+            if (!done.add(Builds.vkey(level, main)) || !Hoard.worldVillage(level, main)) {
+                continue;
+            }
+            List<net.minecraft.world.entity.animal.Animal> wild = new java.util.ArrayList<>(wildNear(level, main));
+            if (wild.size() <= WILD_KEPT) {
+                continue;
+            }
+            wild.sort(java.util.Comparator.comparingDouble(a -> a.distanceToSqr(main.getX(), a.getY(), main.getZ())));
+            int freed = 0;
+            try {
+                if (persistence == null) {
+                    persistence = net.minecraft.world.entity.Mob.class.getDeclaredField("persistenceRequired");
+                    persistence.setAccessible(true);
+                }
+                for (int i = WILD_KEPT; i < wild.size(); i++) {
+                    persistence.setBoolean(wild.get(i), false);
+                    freed++;
+                }
+            } catch (ReflectiveOperationException | RuntimeException ex) {
+                VillagesRebuilt.LOG.warn("[villages_rebuilt] can't let wild animals go: {}", ex.toString());
+                return;
+            }
+            VillagesRebuilt.LOG.info("[villages_rebuilt] {} let {} wild animals go (keeping {})",
+                    Standing.placeName(level, main), freed, WILD_KEPT);
         }
     }
 
@@ -199,8 +274,8 @@ final class Livestock {
             return;
         }
         int law = Laws.of(level, bell).animals;
-        if (law == 0) {
-            return;
+        if (law == 0 || !killed && level.getRaidAt(a.blockPosition()) != null) {
+            return; // (in a raid, a stray blow is forgiven: killing one still counts)
         }
         long now = level.getGameTime();
         Long last = LAST.get(p.getUUID());

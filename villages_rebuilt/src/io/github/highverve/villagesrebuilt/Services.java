@@ -128,7 +128,13 @@ final class Services {
 
     /** Regard bends a price a little: up to a fifth off for a friend, a fifth on for someone disliked. */
     private static int price(Mob mob, ServerPlayer p, double base) {
+        if (Omens.heroHere(mob, p)) {
+            return 0; // they saved the village: nothing's charged while the Hero of the Village lasts
+        }
         double m = 1 - Math.max(-100, Math.min(100, Regard.get(mob, p))) * 0.002;
+        if (Omens.has(p, ModEffects.GOOD_FORTUNE)) {
+            m *= 0.85; // a blessing from the golden glints
+        }
         return Math.max(1, (int) Math.ceil(base * m));
     }
 

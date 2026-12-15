@@ -115,6 +115,16 @@ public final class LifeSettings {
     public int bellCallRange = 96;
     /** A wandering trader visits each village on Market Day. */
     public boolean marketTrader = true;
+    /**
+     * Omens: between raids on a village, at least this many other omens fall, and at most omenRaidMaxGap; then comes
+     * the purple haze, and raiders as it fades. omenRaidMaxGap 0: no raids from omens. A Bad Omen brought into a
+     * village makes its next omen one, whatever these are.
+     */
+    public int omenRaidMinGap = 6;
+    public int omenRaidMaxGap = 12;
+    /** The same for villages closed to outsiders (raided more often: their wall is broken through). */
+    public int closedRaidMinGap = 2;
+    public int closedRaidMaxGap = 4;
     /** Fireworks over the bell at sunset on Founders' Day. */
     public boolean fireworks = true;
     /** The crowd at the bell: watching the Founders' Day fireworks, and short scripted chatter when folk gather. */

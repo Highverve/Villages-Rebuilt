@@ -278,7 +278,7 @@ final class Standing {
         if (avg <= -40) {
             return new Title("Troublemaker", avg, -1);
         }
-        if (avg >= 70) {
+        if (avg >= 70 || Omens.heroCount(level, bell, p) > 0) {
             return new Title("Hero of " + place, avg, 1);
         }
         if (avg >= 45) {

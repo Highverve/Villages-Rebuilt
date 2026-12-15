@@ -310,7 +310,7 @@ final class Calendar {
                 + food.getHoverName().getString());
     }
 
-    private static void firework(ServerLevel level, BlockPos bell) {
+    static void firework(ServerLevel level, BlockPos bell) {
         DyeColor[] dyes = DyeColor.values();
         FireworkExplosion.Shape[] shapes = FireworkExplosion.Shape.values();
         FireworkExplosion boom = new FireworkExplosion(shapes[RNG.nextInt(shapes.length)],
@@ -379,6 +379,8 @@ final class Calendar {
             }
         }
         Laws.priceUp(level, v);
+        Omens.heroPrices(p, v);
+        Omens.fortune(p, v);
         if (kind == null) {
             return;
         }

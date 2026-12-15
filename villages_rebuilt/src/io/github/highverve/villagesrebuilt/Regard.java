@@ -119,6 +119,9 @@ final class Regard {
         if (delta == 0) {
             return;
         }
+        if (delta > 0 && Omens.has(player, ModEffects.KINDRED)) {
+            delta += Math.max(1, delta / 2); // a blessing from the falling petals: half again
+        }
         BlockPos main = null;
         if (share != 0 && mob.level() instanceof net.minecraft.server.level.ServerLevel sl && !mob.isBaby()) {
             String vk = mob instanceof net.minecraft.world.entity.npc.Villager v ? Membership.of(sl, v) : null;
