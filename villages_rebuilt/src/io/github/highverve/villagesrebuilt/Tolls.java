@@ -31,8 +31,8 @@ final class Tolls {
 
     static final int OPEN = 0, FEE = 1, CLOSED = 2;
     static final String[] RULES = {"Open", "Fee", "Closed"};
-    /** Closed villages come with their walls and guards (phase 2): until then a drawn Closed is a Fee. */
-    static final boolean CLOSED_READY = false;
+    /** Closed villages come with their walls and guards (Closed): off, a drawn Closed is a Fee. */
+    static final boolean CLOSED_READY = true;
     static final int[] TOLLS = {3, 5, 8, 10};
 
     /** On the player: village key -> the day the toll was settled (paid, or fined for). */

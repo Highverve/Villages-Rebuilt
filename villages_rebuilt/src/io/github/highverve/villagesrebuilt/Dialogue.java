@@ -236,6 +236,12 @@ final class Dialogue {
         } else {
             boolean guard = GuardCompat.isGuard(mob);
             int fine = guard ? Crimes.owed(level, at, p) : 0;
+            BlockPos tb = guard ? bellOf(level, mob) : null;
+            if (tb != null && Closed.trespassing(p, Builds.vkey(level, tb))) {
+                OPEN.put(p.getUUID(), new Talk(mob.getUUID(), "toll:" + Builds.vkey(level, tb)));
+                Net.talk(p, mob, Closed.line(Standing.placeName(level, tb)), Closed.replies(), 0); // closed: no talk but this
+                return;
+            }
             if (fine > 0) {
                 line = pick("~You owe this village " + fine + (fine == 1 ? " emerald" : " emeralds") + ". Well?",
                         "~About that fine of yours. " + fine + (fine == 1 ? " emerald" : " emeralds") + ".");
@@ -343,6 +349,15 @@ final class Dialogue {
         }
         OPEN.put(p.getUUID(), new Talk(asker.getUUID(), "toll:" + vk));
         Net.talk(p, asker, line, replies, auto ? 1 : 0);
+    }
+
+    /** The jail: the guard reading the fines asks for an answer, the box opening by itself. */
+    static void showJail(ServerPlayer p, Mob guard, String line, List<String[]> replies) {
+        if (OPEN.get(p.getUUID()) != null) {
+            close(p, null);
+        }
+        OPEN.put(p.getUUID(), new Talk(guard.getUUID(), "jail"));
+        Net.talk(p, guard, line, replies, 1);
     }
 
     /** The vote is over: its last outcome stays in the boxes still open on it, with only Leave. */
@@ -607,6 +622,22 @@ final class Dialogue {
         Talk t = OPEN.get(p.getUUID());
         if (t == null || !(p.serverLevel().getEntity(t.mob()) instanceof Mob mob) || !mob.isAlive()) {
             close(p, null);
+            return;
+        }
+        if (t.page().equals("jail")) {
+            if (choice.equals("jail:hold")) {
+                OPEN.remove(p.getUUID());
+                Jails.boxLater(p);
+                return;
+            }
+            int verdict = choice.equals("jail:pay") ? 1 : choice.equals("jail:serve") ? 2 : choice.equals("jail:refuse") ? -1 : 0;
+            close(p, null);
+            if (verdict != 0) {
+                String said = Jails.answer(p, verdict);
+                if (said != null) {
+                    Works.say(p, said, net.minecraft.ChatFormatting.GOLD);
+                }
+            }
             return;
         }
         if (t.page().startsWith("toll:")) {
@@ -978,7 +1009,7 @@ final class Dialogue {
                 continue;
             }
             Entity e = p.serverLevel().getEntity(en.getValue().mob());
-            if (en.getValue().page().startsWith("toll:")) {
+            if (en.getValue().page().startsWith("toll:") || en.getValue().page().equals("jail")) {
                 if (!(e instanceof Mob tm) || !tm.isAlive() || p.isDeadOrDying() || p.hurtTime > 0 || tm.distanceToSqr(p) > 40 * 40) {
                     close(p, null);
                 }

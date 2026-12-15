@@ -63,6 +63,8 @@ final class Settlements {
          * the walk is for (a newer one starts it again from the beginning).
          */
         int wallRev, revAt, revFor;
+        /** A village closed to outsiders: its palisade has no gateways, raised all at once (see Closed). */
+        boolean sealed;
         /** Gateways north, south, east and west are open. */
         boolean gates;
         /** A wall outgrown: its radius (0 = none) and how far round taking it down has got. */

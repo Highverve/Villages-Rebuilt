@@ -262,6 +262,21 @@ final class Jails {
         }
     }
 
+    /** A closed village's jail goes up before anyone arrives (its wall too): put up now if it can be. */
+    static void ensure(ServerLevel level, BlockPos main) {
+        if (!LifeSettings.get().jails) {
+            return;
+        }
+        Book b = of(Builds.vkey(level, main));
+        long now = level.getGameTime();
+        if (!b.made && now >= b.nextTry) {
+            if (!build(level, main, b)) {
+                b.nextTry = now + 600;
+            }
+            LifeState.save();
+        }
+    }
+
     // ---------------------------------------------------------------- putting up the village's own cells
 
     /** Natural ground (where the cells may go, and what isn't a building block). */
@@ -1264,6 +1279,11 @@ final class Jails {
                     if (guard != null) {
                         guard.getNavigation().stop();
                         guard.getLookControl().setLookAt(p);
+                        Long box = BOX.get(p.getUUID());
+                        if (box != null && now >= box && guard.distanceTo(p) < 8) {
+                            BOX.remove(p.getUUID());
+                            showBox(level, p, c, guard);
+                        }
                     }
                     if (guard == null || guard.distanceTo(p) < 16) {
                         waiting.add(p.getUUID());
@@ -1356,6 +1376,9 @@ final class Jails {
         c.stage = 2;
         c.due = level.getGameTime() + 1800; // a minute and a half to answer
         LifeState.save();
+        if (guard != null) {
+            BOX.put(p.getUUID(), level.getGameTime() + 30); // the talk box, a moment after they speak
+        }
         String fine = Msg.g(owed + (owed == 1 ? " emerald" : " emeralds"));
         Works.say(p, (guard != null ? Msg.b(guard.getName().getString()) + " reads out your fines: " : "Your fines are read out: ")
                 + fine + ". Pay and you " + Msg.g("walk free") + ", or " + Msg.g("serve your time") + ": an hour for each emerald ("
@@ -1366,6 +1389,32 @@ final class Jails {
             guard.getNavigation().stop();
             guard.getLookControl().setLookAt(p);
             VillagesRebuiltApi.fire(guard, p, "jail_fines", String.valueOf(owed));
+        }
+    }
+
+    /** When the guard reading the fines opens the talk box with the jailed player (game time). */
+    private static final Map<UUID, Long> BOX = new HashMap<>();
+
+    /** The fines read, in the talk box: Pay, Serve Time, Refuse (the same answers as @jail). */
+    private static void showBox(ServerLevel level, ServerPlayer p, Cell c, Mob guard) {
+        int owed = Crimes.owed(level, c.room(), p);
+        if (owed <= 0) {
+            return;
+        }
+        int have = p.getInventory().countItem(net.minecraft.world.item.Items.EMERALD);
+        List<String[]> replies = new ArrayList<>();
+        replies.add(new String[] {"jail:pay", "Pay {}", have >= owed ? "" : "You haven't " + owed + " emeralds",
+                "minecraft:emerald*" + owed});
+        replies.add(new String[] {"jail:serve", "Serve Time", ""});
+        replies.add(new String[] {"jail:refuse", "Refuse", ""});
+        Dialogue.showJail(p, guard, "~Your fines come to " + owed + (owed == 1 ? " emerald" : " emeralds")
+                + ". Pay and you walk free, or serve an hour for each. Refuse, and you're banished.", replies);
+    }
+
+    /** The talk box couldn't open just then (another screen up): the guard tries again shortly. */
+    static void boxLater(ServerPlayer p) {
+        if (HELD.containsKey(p.getUUID())) {
+            BOX.put(p.getUUID(), p.level().getGameTime() + 100);
         }
     }
 
@@ -1452,8 +1501,18 @@ final class Jails {
 
     private static void release(ServerLevel level, ServerPlayer p, Loc loc, Mob guard, String msg, boolean paid) {
         free(loc, p.getUUID());
-        putOutside(level, p, loc);
-        level.playSound(null, p.blockPosition(), SoundEvents.IRON_DOOR_OPEN, SoundSource.HOSTILE, 1f, 1f);
+        BOX.remove(p.getUUID());
+        BlockPos main = Works.bellOf(level, loc.vk);
+        boolean closed = main != null && Tolls.rule(level, main) == Tolls.CLOSED;
+        level.playSound(null, loc.cell.room(), SoundEvents.IRON_DOOR_OPEN, SoundSource.HOSTILE, 1f, 1f);
+        if (closed) {
+            marchOut(level, p, loc.cell, main); // closed to outsiders: walked out of the village
+            Closed.forget(p);
+            msg += " You're walked out of the village.";
+        } else {
+            putOutside(level, p, loc);
+        }
+        Dialogue.close(p, null);
         Works.say(p, msg, ChatFormatting.GOLD);
         if (guard != null && paid) {
             VillagesRebuiltApi.fire(guard, p, "jail_paid", "");
@@ -1469,14 +1528,10 @@ final class Jails {
         }
         Crimes.banishFromJail(level, c.room(), p, "refusing to pay their fines");
         free(loc, p.getUUID());
-        // marched out past the edge of the village, the way the jail faces
-        Vec3 dir = new Vec3(c.centre().x - main.getX(), 0, c.centre().z - main.getZ());
-        dir = dir.lengthSqr() < 1 ? new Vec3(1, 0, 0) : dir.normalize();
-        double r = Crimes.banishReach(level, main) + 8;
-        int x = (int) Math.floor(main.getX() + dir.x * r), z = (int) Math.floor(main.getZ() + dir.z * r);
-        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-        p.teleportTo(level, x + 0.5, y, z + 0.5, p.getYRot(), p.getXRot());
-        p.fallDistance = 0;
+        BOX.remove(p.getUUID());
+        Closed.forget(p);
+        Dialogue.close(p, null);
+        marchOut(level, p, c, main);
         String place = Standing.placeName(level, main);
         Works.say(p, why + " You're " + Msg.g("banished") + " from " + Msg.b(place)
                 + " for a day and marched out past its edge.\n~~Paying your fine to a guard lifts it.~~", ChatFormatting.GOLD);
@@ -1484,6 +1539,18 @@ final class Jails {
             VillagesRebuiltApi.fire(guard, p, "banished", String.valueOf(Crimes.owed(level, main, p)));
         }
         VillagesRebuilt.LOG.info("[villages_rebuilt] {} was banished from {} from jail", p.getName().getString(), place);
+    }
+
+    /** Marched out past the edge of the village (past its palisade), the way the jail faces. */
+    private static void marchOut(ServerLevel level, ServerPlayer p, Cell c, BlockPos main) {
+        Vec3 dir = new Vec3(c.centre().x - main.getX(), 0, c.centre().z - main.getZ());
+        dir = dir.lengthSqr() < 1 ? new Vec3(1, 0, 0) : dir.normalize();
+        Settlements.Settlement st = Settlements.wall(level, main);
+        double r = Math.max(Crimes.banishReach(level, main), st != null ? st.wallR : 0) + 8;
+        int x = (int) Math.floor(main.getX() + dir.x * r), z = (int) Math.floor(main.getZ() + dir.z * r);
+        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        p.teleportTo(level, x + 0.5, y, z + 0.5, p.getYRot(), p.getXRot());
+        p.fallDistance = 0;
     }
 
     private static void escaped(MinecraftServer srv, ServerPlayer p, Loc loc, String why) {

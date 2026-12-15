@@ -103,12 +103,14 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
         Minecraft mc = Minecraft.getInstance();
         boolean vote = t.ids().stream().anyMatch(id -> id.startsWith("vote:"));
         boolean toll = t.ids().stream().anyMatch(id -> id.startsWith("toll:"));
-        boolean auto = (vote || toll) && t.regard() == 1;
+        boolean jail = t.ids().stream().anyMatch(id -> id.startsWith("jail:"));
+        boolean auto = (vote || toll || jail) && t.regard() == 1;
         if (auto && !(mc.screen instanceof VillagesRebuiltDialogueScreen) && blocked(mc)) {
             // opened by itself at a bad moment: not now, just a word (the next item tries again)
-            mc.gui.setOverlayMessage(Component.literal(toll ? "A guard wants a word about the toll."
+            mc.gui.setOverlayMessage(Component.literal(jail ? "A guard is reading out your fines."
+                    : toll ? "A guard wants a word with you."
                     : "The vote has begun: right-click the bell to take part.").withStyle(net.minecraft.ChatFormatting.YELLOW), false);
-            Net.answer(new Net.Chosen("talk", toll ? "toll:hold" : "vote:hold", "", false));
+            Net.answer(new Net.Chosen("talk", jail ? "jail:hold" : toll ? "toll:hold" : "vote:hold", "", false));
             return;
         }
         if (t.ends()) {
@@ -208,7 +210,8 @@ public final class VillagesRebuiltDialogueScreen extends Screen {
         }
         VillagesRebuiltApi.Asker a = VillagesRebuiltApi.asker();
         Mob m = speaker();
-        words = a != null && m != null && a.available(m) && !ids.contains("vote:leave") && !ids.contains("toll:leave"); // no typing at a vote or the toll
+        words = a != null && m != null && a.available(m) && !ids.contains("vote:leave") && !ids.contains("toll:leave")
+                && !ids.contains("jail:pay"); // no typing at a vote or the toll
         if (!words && ids.contains("riddle")) { // a riddle is asked in words: only with Village Voices
             int i = ids.indexOf("riddle");
             ids.remove(i);

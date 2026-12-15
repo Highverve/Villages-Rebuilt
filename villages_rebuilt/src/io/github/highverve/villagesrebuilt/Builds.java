@@ -4322,6 +4322,9 @@ final class Builds {
 
     /** Is this column of the wall a gateway (a street crossing, or the gaps at the quarters or a lobe's far side)? */
     private static boolean gateHere(ServerLevel level, BlockPos bell, Settlements.Settlement st, int[] lb, int[] c) {
+        if (st.sealed) {
+            return false; // closed to outsiders: no way in
+        }
         int cx = lb != null ? lb[0] : bell.getX(), cz = lb != null ? lb[1] : bell.getZ();
         return gateway(level, cx, cz, c[0], c[1]) || (lb != null ? lobeGate(bell, lb, c) : quarterGate(bell, c, st.wallR));
     }
@@ -4596,6 +4599,9 @@ final class Builds {
         if (Palisades.ownOff(level, bell)) {
             return; // turned off on the Palisades page
         }
+        if (st.sealed && !st.wallDone) {
+            return; // a closed village's wall goes up all at once (Closed)
+        }
         if (cfg.palisades && st.wallR > 0 && !Palisades.adopt(level, st, bell)) {
             return; // taking over a ring raised before profiles
         }
@@ -4615,29 +4621,7 @@ final class Builds {
         }
         String dim = level.dimension().location().toString();
         if (st.wallR == 0) {
-            double far = 0;
-            for (Build b : all()) {
-                if (!b.dim.equals(dim) || bell.distSqr(new BlockPos(b.bx, b.by, b.bz)) >= 16) {
-                    continue;
-                }
-                net.minecraft.world.level.levelgen.structure.BoundingBox bb = box(level, b);
-                if (bb == null) {
-                    continue;
-                }
-                for (int[] c : new int[][] {{bb.minX(), bb.minZ()}, {bb.minX(), bb.maxZ()}, {bb.maxX(), bb.minZ()},
-                        {bb.maxX(), bb.maxZ()}}) {
-                    far = Math.max(far, Math.hypot(c[0] - bell.getX(), c[1] - bell.getZ()));
-                }
-            }
-            if (Settlements.worldOnly(st)) {
-                // one of the world's own: round its houses and workplaces
-                far = Math.max(far, level.getPoiManager().getInRange(h -> h.is(net.minecraft.world.entity.ai.village.poi.PoiTypes.HOME)
-                        || h.is(net.minecraft.tags.PoiTypeTags.ACQUIRABLE_JOB_SITE), bell, st.radius,
-                        net.minecraft.world.entity.ai.village.poi.PoiManager.Occupancy.ANY)
-                        .mapToDouble(r -> Math.hypot(r.getPos().getX() - bell.getX(), r.getPos().getZ() - bell.getZ()))
-                        .max().orElse(0));
-            }
-            st.wallR = Math.max(40, Math.min(110, (int) far + 14));
+            st.wallR = ringRadius(level, st, bell);
             st.wallAt = 0;
             st.gates = true;
             LifeState.save();
@@ -4740,6 +4724,92 @@ final class Builds {
         }
         // raising: one column a second (see palisadeTick), for as long as these 10 s checks keep passing
         RAISING.put(dim + "|" + bell.asLong(), new Raising(level.dimension(), st, bell.immutable(), level.getGameTime()));
+    }
+
+    /** How far out a village's ring palisade goes: round its buildings (and a world village's houses and workplaces). */
+    static int ringRadius(ServerLevel level, Settlements.Settlement st, BlockPos bell) {
+        String dim = level.dimension().location().toString();
+        double far = 0;
+        for (Build b : all()) {
+            if (!b.dim.equals(dim) || bell.distSqr(new BlockPos(b.bx, b.by, b.bz)) >= 16) {
+                continue;
+            }
+            net.minecraft.world.level.levelgen.structure.BoundingBox bb = box(level, b);
+            if (bb == null) {
+                continue;
+            }
+            for (int[] c : new int[][] {{bb.minX(), bb.minZ()}, {bb.minX(), bb.maxZ()}, {bb.maxX(), bb.minZ()},
+                    {bb.maxX(), bb.maxZ()}}) {
+                far = Math.max(far, Math.hypot(c[0] - bell.getX(), c[1] - bell.getZ()));
+            }
+        }
+        if (Settlements.worldOnly(st)) {
+            // one of the world's own: round its houses and workplaces
+            far = Math.max(far, level.getPoiManager().getInRange(h -> h.is(net.minecraft.world.entity.ai.village.poi.PoiTypes.HOME)
+                    || h.is(net.minecraft.tags.PoiTypeTags.ACQUIRABLE_JOB_SITE), bell, st.radius,
+                    net.minecraft.world.entity.ai.village.poi.PoiManager.Occupancy.ANY)
+                    .mapToDouble(r -> Math.hypot(r.getPos().getX() - bell.getX(), r.getPos().getZ() - bell.getZ()))
+                    .max().orElse(0));
+        }
+        return Math.max(40, Math.min(110, (int) far + 14));
+    }
+
+    /**
+     * A village closed to outsiders raises its palisade at once, before anyone gets near: every column a wall (no
+     * gateways; streets walled across too), and the gateways of a wall it already had closed up. A stretch a call;
+     * true once it's all up. Waits for land that isn't loaded yet.
+     */
+    static boolean sealNow(ServerLevel level, Settlements.Settlement st, BlockPos bell, int most) {
+        if (st.wallR == 0) {
+            st.wallR = ringRadius(level, st, bell);
+            st.wallAt = 0;
+        }
+        List<int[]> ring = ring(bell, st.wallR);
+        long t0 = System.nanoTime();
+        int n = 0, i = st.wallAt, gap = -1;
+        while (i < ring.size() && n < most && System.nanoTime() - t0 < 15_000_000L) {
+            int[] c = ring.get(i++);
+            if (!level.hasChunkAt(new BlockPos(c[0], 0, c[1]))) {
+                if (gap < 0) {
+                    gap = i - 1; // land not loaded yet: come back for it, and go on round meanwhile
+                }
+                continue;
+            }
+            Palisades.Col has = Palisades.autoColAt(level, bell, c[0], c[1]);
+            if (has != null) {
+                if (has.profile != 0) {
+                    Palisades.reprofile(level, bell, c[0], c[1], 0); // a gateway (or a pillar by one) walled up
+                    n++;
+                }
+                continue;
+            }
+            if (Palisades.colAt(level, c[0], c[1])) {
+                continue; // someone's own column
+            }
+            n++;
+            BlockPos fl = wallFloor(level, c[0], c[1]);
+            WallSpot sp = wallSpot(level, bell, ring, i - 1, fl.getY(), 0);
+            if (sp == null && level.getBlockState(fl).getFluidState().isEmpty()
+                    && (isRoad(level, fl) || worldStreet(level, fl) || RoadWeaverRoads.at(level, fl))) {
+                sp = new WallSpot(fl, 0, 0, 0); // a street going out: walled across
+            }
+            if (sp != null) {
+                Palisades.raiseAuto(level, bell, sp.g(), 0, sp.fill(), sp.plug(), sp.plugTop());
+            }
+        }
+        st.wallAt = gap >= 0 ? gap : i;
+        if (gap >= 0 || i < ring.size()) {
+            LifeState.save();
+            return false;
+        }
+        st.wallDone = true;
+        st.wallTopAt = -1;
+        st.gates = true;
+        st.wallRev = WALL_REV;
+        st.revFor = WALL_REV;
+        LifeState.save();
+        VillagesRebuilt.LOG.info("[villages_rebuilt] {} is closed to outsiders: its palisade stands, with no gateways", st.name);
+        return true;
     }
 
     private record Raising(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim,

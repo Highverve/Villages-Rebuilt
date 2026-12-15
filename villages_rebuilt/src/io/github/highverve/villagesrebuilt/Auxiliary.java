@@ -60,7 +60,7 @@ final class Auxiliary {
         if (isMarker(s) && !now.equals(MEASURER_NAME)) {
             s.set(DataComponents.CUSTOM_NAME, Component.literal(MEASURER_NAME)
                     .setStyle(Style.EMPTY.withItalic(false).withColor(ChatFormatting.GOLD)));
-        } else if (isBuilder(s) && !now.startsWith(MARKER_NAME + " · ")) {
+        } else if (isBuilder(s) && !now.startsWith(MARKER_NAME + " · ") && !PlanNotices.isPlan(s)) { // a Plans tool keeps its own
             Design d = find(Works.tag(s).getString("design"));
             if (d != null) {
                 stamp(s, d);
@@ -635,7 +635,19 @@ final class Auxiliary {
 
     /** Where the builder in hand would put its design (the block looked at), or null. */
     private static Pending placement(ServerLevel level, ServerPlayer p, ItemStack held) {
-        Design d = find(Works.tag(held).getString("design"));
+        String id = Works.tag(held).getString("design"); // a Plans light builder's carries its village's look too
+        if (id.equals(Lights.ID) && PlanNotices.isPlan(held)) {
+            // a Plans light builder whose look was lost (renamed as an old marker): its village's look again
+            BlockPos main = Works.bellOf(level, Works.tag(held).getString("vk"));
+            if (main != null) {
+                String fixed = Lights.planId(level, main);
+                Works.setTag(held, t -> t.putString("design", fixed));
+                held.set(DataComponents.CUSTOM_NAME, Component.literal(Lights.NAME + " Builder (Plans)")
+                        .setStyle(Style.EMPTY.withItalic(false).withColor(ChatFormatting.GOLD)));
+                id = fixed;
+            }
+        }
+        Design d = find(id);
         if (d == null) {
             return null;
         }
@@ -655,7 +667,7 @@ final class Auxiliary {
         int r = Math.floorMod(base + TURNS.getOrDefault(p.getUUID(), 0), 4);
         int w = r % 2 == 0 ? d.sx : d.sz, dp = r % 2 == 0 ? d.sz : d.sx;
         BlockPos origin = new BlockPos(at.getX() - w / 2, at.getY(), at.getZ() - dp / 2);
-        return new Pending(level.dimension().location().toString(), d.id, origin, r);
+        return new Pending(level.dimension().location().toString(), id, origin, r);
     }
 
     /** Where the marker in hand would put its design now; changes when the player looks at another block. */
@@ -1144,7 +1156,7 @@ final class Auxiliary {
                 // a builder already in the pack takes the new design; else a new one
                 for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
                     ItemStack s = p.getInventory().getItem(i);
-                    if (isBuilder(s)) {
+                    if (isBuilder(s) && !PlanNotices.isPlan(s)) {
                         stamp(s, d);
                         Works.say(p, "Your " + Msg.g(MARKER_NAME) + " is set to " + Msg.g(d.name) + ".", ChatFormatting.GOLD);
                         TURNS.remove(p.getUUID());

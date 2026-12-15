@@ -269,6 +269,7 @@ public final class VillagesRebuilt {
             Threats.clear();
             Hordes.clear();
             Maps.clear();
+            Closed.clear();
             Scaffolds.clear();
             GolemMending.clear();
             Neighbours.clear();
@@ -287,6 +288,7 @@ public final class VillagesRebuilt {
             timed("Threats.tick", () -> Threats.tick(e.getServer()));
             timed("Hordes.tick", () -> Hordes.tick(e.getServer()));
             timed("Tolls.tick", () -> Tolls.tick(e.getServer()));
+            timed("Closed.tick", () -> Closed.tick(e.getServer()));
             timed("Maps.tick", () -> Maps.tick(e.getServer()));
             timed("Scaffolds.tick", () -> Scaffolds.tick(e.getServer()));
             timed("Orders.tick", () -> Orders.tick(e.getServer()));

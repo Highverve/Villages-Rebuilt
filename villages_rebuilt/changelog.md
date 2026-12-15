@@ -1,5 +1,12 @@
 # Villages: Rebuilt changelog
 
+## Unreleased
+- **Closed villages:** a few villages (about 1 in 20, never near world spawn, and never founded ones) are closed to outsiders. Before you get near, one walls itself in with a palisade that has no gateways (streets walled across too), builds its jail and keeps its watch posts every night.
+  - Step inside and a guard tells you to turn back, then shoves you toward the way out for about a minute. Stay longer and it's a fine for trespassing, and the guards mean to take you in. Beaten down, you land in their jail, and once you're let out you're walked out of the village.
+  - Nothing stops you getting in but the guards: no teleporting back. A village with no free cell fights on.
+- Fixed the Village Light Builder from a Plans notice turning into a plain Auxiliary Marker when held, and then saying its design was gone from your library. One already affected mends itself the next time you aim it.
+- **Jail talk box:** when a guard comes to read out your fines, the talk box opens by itself a moment later with Pay, Serve Time and Refuse. @jail still works.
+
 ## 1.1.2
 
 ### Highlights
